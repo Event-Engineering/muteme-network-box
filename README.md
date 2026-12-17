@@ -31,3 +31,20 @@ Print in PETG: the back half flange-down, the front half face-down. The `back`, 
 - USB-C male to USB-A female adapter, plus the MuteMe's own lead.
 
 The dimensions come from the real board and Waveshare's drawing; the scope doc lists which is which.
+
+## Firmware
+
+ESP-IDF, built with PlatformIO, in [firmware/](firmware/). To build and flash over USB-C:
+
+```powershell
+pio run -d firmware -e box -t upload
+```
+
+Once a box is running, update it from its web page instead with `firmware/.pio/build/box/firmware.bin`. To
+flash over USB-C again, hold BOOT and tap RESET first.
+
+The logic tests run on the PC, without a board:
+
+```powershell
+pio test -d firmware -e native
+```

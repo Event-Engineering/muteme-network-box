@@ -14,6 +14,20 @@ plugin is the sibling repo `companion-surface-muteme`. Scope and decisions: [doc
 - FDM, PETG. Both halves must print without supports: back flange-down, front face-down.
 - The board's faces are the RJ45 side and the USB side. Never call either one "top".
 
+## Firmware
+
+- ESP-IDF through PlatformIO, in `firmware/`; run these from there.
+  - Test: `pio test -e native` (Unity, as PlatformIO runs it on the PC without a board). Needs a g++ on PATH.
+  - Build: `pio run -e box`. Flash: `pio run -e box -t upload --upload-port COM3` (its port on
+    Matt's PC; `pio device list` shows it as USB VID:PID 303A:1001). Once the
+    firmware is running it owns the USB port, so hold BOOT and tap RESET first.
+  - Update over the network: `curl -H "X-MuteMe-Box: 1" --data-binary "@.pio/build/box/firmware.bin" http://<box>/update`.
+  - Log: the box's web page.
+- Logic that needs no hardware goes in `firmware/lib/core`, with tests. `firmware/src` is hardware only.
+- `sdkconfig.box` is generated. Change `sdkconfig.defaults`, then delete `sdkconfig.box` so it takes effect.
+- The Satellite API's source of truth is `satellite-protocol/` in bitfocus/companion.
+- Behaviour, stages and board facts: the Firmware section of docs/scope.md.
+
 ## Conventions
 
 - UK English. Log strings ASCII-only.

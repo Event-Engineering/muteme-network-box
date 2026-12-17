@@ -16,8 +16,8 @@ firmware that talks to Companion. The Companion side is the `companion-surface-m
   28771/28772). ESP32-S3R8, W5500 Ethernet, 802.3af PoE.
 - **MuteMe:** USB-C on the device. Connects to the board's USB-C port (the S3's native USB, used as
   host) via the MuteMe's own C-to-A lead plus a USB-C male to USB-A female adapter.
-- **To check on arrival:** with the board on PoE only, measure 5 V between VBUS and GND on the
-  USB-C port. That's what powers the MuteMe.
+- **Power for the MuteMe:** the USB-C port has power when the board runs from PoE alone (checked on
+  the real board), so the MuteMe can run from it.
 
 ## Enclosure
 
@@ -69,6 +69,59 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 
 All of it is a named parameter at the top of the .scad file.
 
+## Firmware
+
+Under `firmware/`: ESP-IDF, built with PlatformIO. ESP-IDF because Espressif's USB HID host driver is
+written for it, and Ethernet, the web server, saved settings and network updates come with it. Logic
+that needs no hardware (colours, touch, the Satellite protocol) is in `firmware/lib/core` and is
+tested on the PC.
+
+### Behaviour
+
+- **Surface:** registers with Companion's Satellite API (TCP 16622) as a surface with one key. It exists
+  in Companion only while a MuteMe is plugged in. Its id comes from the board's MAC address.
+- **LED:** follows the key's colour, rounded to the MuteMe's eight colours the same way as the plugin.
+- **When Companion is unreachable:** an option on the web page: off (default), slow flash or a fixed
+  colour. Off means it never shows a stale colour.
+- **Identify:** a tick box in the surface's settings in Companion, as in the plugin, and a button on the
+  web page.
+- **Settings:** a web page on the box, for the Companion address, the box's name, its own address and the
+  options above.
+- **Box address:** DHCP by default, or a static address set on the page. With no DHCP for about 30 s it
+  falls back to 192.168.0.100/24, and moves to DHCP if that appears later. Two boxes with no DHCP would
+  clash, so set those up one at a time.
+- **Network reset:** shortly after the MuteMe appears at power-up, hold the MuteMe for 10 s until it flashes. Holding BOOT
+  while the box is running does the same. Only the network settings are reset. (BOOT held during
+  power-up puts the chip in download mode instead.)
+- **Updates:** over the web page. New firmware that restarts before getting a network address is replaced by
+  the previous one. Like the rest of the page there is no password, so anyone on the network can do it.
+- **STATUS light:** white starting, red no cable, amber waiting for an address, blue on the network,
+  green when Companion has the surface (so not without a MuteMe), flashing red a part failed. Red, green, blue at power-up is a lamp test.
+
+### Stages
+
+1. [x] Board, Ethernet with DHCP, STATUS light, and a web page showing the status and the log.
+2. [x] MuteMe over USB: touch and LED. The port is now a USB host, so there are no COM-port logs.
+3. [x] Companion: surface, press, colour, identify, reconnect. Its address is set on the web page.
+4. [ ] The other settings: name, LED when disconnected, the box's own address. Address fallback, network reset, identify button.
+5. [x] Updates over the network (brought forward, so the MuteMe can stay plugged in during development).
+
+### MuteMe facts (an Original, 20a0:42da, on the box)
+
+- LED: a SET_REPORT control request, output report, ID 0, one byte. The plugin's leading 0x00 is the ID.
+- From a cold start it showed up after about 6 s, following a failed first attempt at 0.6 s; after a
+  restart that keeps it powered, 0.4 s. Possibly its own bootloader waiting. So the network reset's
+  "shortly after power-up" has to count from when the MuteMe appears, not from power-up.
+
+### Board facts
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Chip | ESP32-S3 rev 0.2, 16 MB quad flash, 8 MB PSRAM (unused) | Read from the board |
+| USB-C | The S3's own USB; shows up as a COM port for flashing and logs | Read from the board |
+| W5500 | MOSI 11, MISO 12, SCLK 13, CS 14, INT 10, RST 9 | Waveshare's wiki |
+| RGB LED | GPIO21 | Waveshare's demo |
+
 ## Steps
 
 1. [x] Pick the board.
@@ -76,11 +129,14 @@ All of it is a named parameter at the top of the .scad file.
 3. [x] First enclosure draft from the drawing and estimates.
 4. [x] Measure the real board (with PoE module fitted) and update the parameters.
 5. [ ] Test print, check fit of board, cables and lid.
-6. [ ] Firmware (in this repo, under `firmware/`).
+6. [ ] Firmware: see the stages above.
 
 ## Open questions
 
 - Reset/boot: the buttons push sideways from the board's long edges, about 7 mm in from the case
   wall, so a pin-hole would need a printed plunger. Worth it, or network updates only?
-- The WS2812 is labelled IO26 on the board. Confirm that pin drives it when the firmware starts.
+- The WS2812 is labelled IO26 on the board, but Waveshare's demo drives it from GPIO21. Confirmed:
+  GPIO21 it is.
+- PC USB and PoE together: Waveshare doesn't say whether it's safe. Until that's checked on the
+  schematic, take the PoE module off when flashing.
 - PoE module isolation: not confirmed from Waveshare's spec.

@@ -1,0 +1,6 @@
+{
+  "name": "core",
+  "version": "0.1.0",
+  "description": "Hardware-independent logic, so it can be tested on a PC",
+  "build": { "flags": "-std=gnu++17" }
+}

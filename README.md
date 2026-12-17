@@ -25,10 +25,9 @@ Print in PETG: the back half flange-down, the front half face-down. The `back`, 
 
 ### Hardware
 
-- 4x M2 x 6 self-tapping screws, heads no wider than about 3.6 mm: board to the front half, before the PoE module is plugged in.
+- 4x M2 x 6 screws, heads no wider than about 3.6 mm at the connector end (the PoE header is close): board to the front half, before the PoE module is plugged in.
 - 1.75 mm clear filament, unprinted, three short lengths: light pipes. Push each in until it stops on the LED, then trim flush with the face.
 - 4x 4 mm countersunk screws: wall mounting. Or set `ears = false` for a plain back (tape or Velcro).
 - USB-C male to USB-A female adapter, plus the MuteMe's own lead.
 
-Several dimensions are estimates until the real board is measured; they're marked `MEASURE` in
-the .scad file and listed in the scope doc.
+The dimensions come from the real board and Waveshare's drawing; the scope doc lists which is which.

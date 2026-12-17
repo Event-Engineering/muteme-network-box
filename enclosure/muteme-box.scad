@@ -30,26 +30,27 @@ part = "assembly"; // [assembly, back, front, print]
 explode = 0;       // assembly view only: gap between the halves
 
 /* [Board: Waveshare ESP32-S3-ETH] */
-pcb_l   = 72.8;   // Waveshare drawing
-pcb_w   = 21.0;   // Waveshare drawing
-pcb_t   = 1.6;    // MEASURE
+pcb_l   = 73.0;   // measured (72.8 on the Waveshare drawing)
+pcb_w   = 21.0;   // measured, matches the drawing
+pcb_t   = 1.6;    // measured
 hole_x0 = 1.58;   // far edge to first hole column centre (drawing)
 hole_dx = 54.15;  // hole pitch along the board (drawing)
 hole_dy = 18.25;  // hole pitch across the board (drawing)
 
 /* [Connectors, at the PCB's connector edge] */
-rj45_w = 16.0;      // MEASURE: RJ45 body width
-rj45_h = 13.5;      // MEASURE: RJ45 height off the RJ45-side surface
+rj45_w = 16.4;      // measured: RJ45 body width
+rj45_h = 13.0;      // measured: RJ45 height off the RJ45-side surface
 usb_h = 3.3;        // USB-C receptacle height off the USB-side surface
-usb_plug_h = 6.4;   // USB-C plug moulding, which must fit the port window
-usb_plug_w = 12.5;
-port_dy = 0;        // MEASURE: connectors' centre offset from the PCB centreline
+usb_plug_h = 6.7;   // measured: USB-C adapter's plug moulding, which must fit the port window
+usb_plug_w = 11.0;  // measured
+usb_plug_clr = 0.3; // above the plug moulding in the window
+port_dy = 0;        // checked: connectors' centre offset from the PCB centreline
 
 /* [LEDs (on the USB side)] */
-led_x = 71.6;       // MEASURE: far edge to the LEDs (scaled from the drawing)
+led_x = 72.2;       // measured, approximate: far edge to the LEDs
 led_pitch = 17.78;  // drawing: ACT to LINK, centred on the board; ACT is on the BOOT side
-ws_x = 59.0;        // MEASURE: far edge to the WS2812 (scaled from the drawing)
-ws_y = 5.9;         // MEASURE: LINK-side edge to the WS2812 (scaled from the drawing)
+ws_x = 59.0;        // measured: far edge to the WS2812
+ws_y = 6.0;         // measured: LINK-side edge to the WS2812
 led_h = 0.9;        // LED height off the PCB
 pipe_d = 1.75;      // unprinted clear filament, pushed into the guide
 pipe_fit = 0.2;     // 1.95 mm bore, as on the Plum case
@@ -60,7 +61,7 @@ led_label_size = 2.6;
 poe_w = 21;     // module width across the board: no wider than the PCB, from photos
 poe_gap = 11;   // MEASURE: board's RJ45-side surface to the near face of the module's PCB
 poe_t = 1.6;    // MEASURE: module PCB thickness
-poe_top = 18;   // MEASURE: clearance off the RJ45-side surface for the module stack, plus margin
+poe_top = 20;   // module stack measured at 18.5 to 19 off the RJ45-side surface, plus 1 margin
 
 /* [Case] */
 wall = 2.8;         // split between the lip, the groove and the skin outside it
@@ -69,12 +70,14 @@ floor_t = 2.4;      // back face
 corner_r = 5.0;     // vertical corner radius, outside
 inner_r = 0.8;      // inside corners: small, so the PCB's square corners clear them
 chamfer = 1.5;      // front edge chamfer, and the back edge when there are no ears
-usb_side_h = 5.0;   // PCB's USB-side surface to the inside of the face
+usb_side_h = 5.6;   // PCB's USB-side surface to the inside of the face: set by the USB plug
 far_clr = 1.0;      // far end of the PCB to the wall
 conn_clr = 0.3;     // connector end of the PCB to the wall
 side_clr = 0.5;     // each long side of the PCB to the wall
 standoff_d = 5.0;
-m2_pilot = 1.7;     // M2 self-tapping into PETG
+m2_pilot = 1.7;     // M2 threading itself into PETG
+pilot_depth = 6.6;  // from the PCB's USB-side surface; runs into the face, leaving 1.4
+nut_relief_d = 5.0; // back half's wall is cut back around the screws for M2 nuts and heads
 
 /* [Joint] */
 lip_h = 3.2;        // lip on the back half's rim
@@ -89,7 +92,7 @@ pry_w = 8;          // screwdriver notch in the far-end wall
 pry_h = 1.2;
 
 /* [BOOT/RESET buttons (on the USB side, overhanging the long edges)] */
-btn_x = 61.7;       // MEASURE: far edge to the buttons' centre (scaled from the drawing)
+btn_x = 61.7;       // measured: far edge to the buttons' centre
 btn_w = 7;          // relief width
 btn_h = 4;          // relief height off the PCB
 btn_relief = 0.7;   // relief depth into the wall
@@ -135,13 +138,15 @@ leds = [["ACT",  [pcb_x0 + led_x, pcb_cy + led_pitch / 2]],
 // port windows: RJ45 below the split, USB plug moulding above it
 usb_cz = usb_face + usb_h / 2;
 port_z0 = -(rj45_h + 0.5);
-port_z1 = max(usb_cz + usb_plug_h / 2, usb_face + usb_h);
+port_z1 = usb_cz + usb_plug_h / 2 + usb_plug_clr;
 rj45_win_w = rj45_w + 1.0;      // back half
 usb_win_w = usb_plug_w + 1.0;   // front half, narrower to clear the light pipes
 
 assert(port_z1 < face_in, "USB plug moulding doesn't fit under the face: raise usb_side_h");
 assert(poe_gap + poe_t < poe_top, "PoE module is deeper than the cavity: raise poe_top");
 assert(wall - lip_t - lip_fit - bead >= 0.8, "wall too thin outside the groove");
+
+assert(usb_side_h + face_t - pilot_depth >= 1.2, "screw pilots too close to the front face");
 
 eps = 0.01;
 
@@ -199,8 +204,8 @@ module lip() {
             intersection() { bead_solid(lip_t, bead); bead_zone(); }
         }
         translate([0, 0, -1]) linear_extrude(lip_h + 2) inner2d();
-        // none across the connector end, where the ports are
-        translate([inner_l, -wall - 1, 0]) cube([wall + 1, inner_w + 2 * wall + 2, lip_h + 1]);
+        // none across the connector end, where the ports are, nor beside the ACT/LINK light pipe guides
+        translate([inner_l - inner_r, -wall - 1, 0]) cube([wall + inner_r + 1, inner_w + 2 * wall + 2, lip_h + 1]);
         // gaps for the BOOT/RESET buttons
         translate([pcb_x0 + btn_x - btn_w / 2, -wall - 1, 0]) cube([btn_w, inner_w + 2 * wall + 2, lip_h + 1]);
     }
@@ -233,6 +238,9 @@ module back() {
         }
         // cavity
         translate([0, 0, -back_depth + floor_t]) linear_extrude(back_depth) inner2d();
+        // room for nuts and screw heads, which overhang the PCB's long edges
+        for (h = holes) translate([h.x, h.y, -back_depth + floor_t])
+            cylinder(d = nut_relief_d, h = poe_top);
         // port window, RJ45 part (the lip is cut too)
         port_window(port_z0, lip_h + 1, rj45_win_w);
         // flange holes, countersunk on the visible side
@@ -270,7 +278,7 @@ module front() {
         both_sides() translate([pcb_x0 + btn_x - btn_w / 2, -btn_relief, -eps])
             cube([btn_w, btn_relief + eps, usb_face + btn_h]);
         // M2 pilots for the board screws
-        for (h = holes) translate([h.x, h.y, usb_face - 1]) cylinder(d = m2_pilot, h = usb_side_h + 0.6);
+        for (h = holes) translate([h.x, h.y, usb_face - 1]) cylinder(d = m2_pilot, h = pilot_depth + 1);
         // light pipe bores
         for (l = leds) translate([l[1].x, l[1].y, 0]) cylinder(d = pipe_d + pipe_fit, h = front_h + 1);
         // port window, USB part
@@ -296,6 +304,11 @@ module pcb_solid() {
         translate([pcb_x0, pcb_y0, 0]) cube([pcb_l, pcb_w, pcb_t]);
         for (h = holes) translate([h.x, h.y, -1]) cylinder(d = 2.6, h = pcb_t + 2);
     }
+}
+
+// M2 nuts on the board's RJ45 side (4.62 mm across corners), for the clash check
+module nuts_solid() {
+    for (h = holes) translate([h.x, h.y, -1.7]) cylinder(d = 4.62, h = 1.6);
 }
 
 // ---- Board stand-in, for the assembly view only ----
@@ -328,6 +341,7 @@ if (part == "back") {
     // by a hair so that only real overlaps show.
     intersection() { back(); translate([0, 0, 0.02]) front(); }
     intersection() { back(); translate([0, 0, 0.01]) pcb_solid(); }
+    intersection() { back(); nuts_solid(); }
     intersection() { translate([0, 0, 0.02]) front(); translate([0, 0, 0.01]) pcb_solid(); }
 } else {
     color("dimgrey") back();

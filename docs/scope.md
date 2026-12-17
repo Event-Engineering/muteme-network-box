@@ -23,7 +23,7 @@ firmware that talks to Companion. The Companion side is the `companion-surface-m
 
 OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 
-- FDM, PETG. About 80 x 28 x 29 mm; the flange makes it 52 mm across.
+- FDM, PETG. About 80 x 28 x 32 mm; the flange makes it 52 mm across.
 - Two halves that sandwich the board, split on the plane of the board's RJ45-side surface. The
   board's faces are the "RJ45 side" (RJ45, PoE module, ESP32) and the "USB side" (USB-C, SD
   slot, ACT/LINK LEDs, WS2812); neither is "top".
@@ -35,7 +35,8 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
   LEDs to the face, with debossed labels, plus a debossed name (parameter).
 - Nothing beside the board but wall (0.5 mm clearance), so the case is only as wide as the board.
 - Board fixing: four M2 x 6 screws into the front half's standoffs, fitted before the PoE module is
-  plugged in. The board is held whatever the module's height.
+  plugged in. The board is held whatever the module's height. The back half's walls are cut back
+  around the screws, so M2 nuts and ordinary screw heads clear them.
 - Case fixing: the back half snaps on. A bead along the outside of its lip clicks into a groove in
   the front half's wall. It runs along both long sides and the middle of the far end, skipping the
   stiff corners, the buttons and the connector end. The walls bow along the print layers, not
@@ -53,28 +54,27 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 
 | Item | Value | Source |
 | --- | --- | --- |
-| PCB outline | 72.8 x 21.0 mm | Waveshare drawing |
+| PCB | 73.0 x 21.0 x 1.6 mm | Measured (drawing says 72.8 long) |
 | Hole pattern | 54.15 x 18.25 mm, first column 1.58 mm from the far (antenna) end | Waveshare drawing |
-| Hole size | M2 assumed | Not on the drawing |
-| Clear area around the holes | Screw heads up to about 3.6 mm at the connector end, next to the PoE header | Estimated from photos |
-| BOOT/RESET buttons | centred about 61.7 mm from the far edge, overhang under 0.7 mm | Scaled from the drawing |
-| PoE module height | 11 mm gap to the board, 1.6 mm PCB | Estimated; must fit the cavity depth |
-| PCB thickness | 1.6 mm assumed | Not on the drawing |
-| RJ45 | about 16 wide x 13.5 high | Estimated from photos |
-| USB-C receptacle | 9 wide x 3.3 high, underside | Typical part |
-| PoE module | stack height estimated; width no more than the PCB | No drawing; photos only |
-| WS2812 | on the USB side, about 59 mm from the far edge, 5.9 mm from the LINK-side edge | Scaled from the drawing |
-| ACT/LINK LEDs | 17.78 mm apart, about 71.6 mm from the far edge | Pitch from the drawing, position scaled from it |
+| Hole size | M2 | The kit comes with M2 screws |
+| PoE module | 18.5 to 19 mm off the board in total, no wider than the PCB | Measured; the cavity allows 20 |
+| RJ45 | 16.4 wide x 13.0 high | Measured |
+| USB side | tallest part about 3.4 mm | Measured; the case allows 5.6, set by the USB plug |
+| USB-C adapter's plug moulding | 11.0 x 6.7 mm | Measured |
+| Ports | centred across the board | Checked |
+| ACT/LINK LEDs | 17.78 mm apart, about 72.2 mm from the far edge | Pitch from the drawing, position measured |
+| WS2812 | 59.0 mm from the far edge, 6.0 mm from the LINK-side edge | Measured |
+| BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured |
+| PoE module gap and PCB thickness | 11 mm, 1.6 mm | Estimated; only used for the assembly view and a depth check |
 
-**Everything not from the drawing needs measuring with calipers when the board arrives.** All of it is
-a named parameter at the top of the .scad file.
+All of it is a named parameter at the top of the .scad file.
 
 ## Steps
 
 1. [x] Pick the board.
 2. [x] Repo and scope doc.
 3. [x] First enclosure draft from the drawing and estimates.
-4. [ ] Measure the real board (with PoE module fitted) and update the parameters.
+4. [x] Measure the real board (with PoE module fitted) and update the parameters.
 5. [ ] Test print, check fit of board, cables and lid.
 6. [ ] Firmware (in this repo, under `firmware/`).
 

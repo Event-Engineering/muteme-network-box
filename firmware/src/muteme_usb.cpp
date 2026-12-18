@@ -46,7 +46,7 @@ void onInterface(hid_host_device_handle_t handle, hid_host_interface_event_t eve
 		}
 		break;
 	case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
-		hid_host_device_close(handle);
+		// Closed by next(), on the task that uses the handle, so it can't go while an LED write has it.
 		item.type = Item::Type::Disconnected;
 		post(item);
 		break;
@@ -145,12 +145,14 @@ bool next(Event &event, uint32_t timeoutMs) {
 		event.type = Event::Type::Attached;
 		return open(item.handle);
 	}
-	if (item.handle != muteMe) return false;
 	if (item.type == Item::Type::Disconnected) {
-		muteMe = nullptr;
+		const bool ours = item.handle == muteMe;
+		if (ours) muteMe = nullptr;
+		hid_host_device_close(item.handle);
 		event.type = Event::Type::Detached;
-		return true;
+		return ours;
 	}
+	if (item.handle != muteMe) return false;
 	event.type = Event::Type::Report;
 	event.length = item.length;
 	std::copy_n(item.data, item.length, event.data);

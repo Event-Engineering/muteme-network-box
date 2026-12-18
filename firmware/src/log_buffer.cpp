@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -49,8 +50,11 @@ std::string read(size_t from, size_t &next) {
 	xSemaphoreTake(mutex, portMAX_DELAY);
 	const size_t oldest = written - std::min(written, kSize);
 	if (from > written || from < oldest) from = oldest;
-	text.reserve(written - from);
-	for (size_t i = from; i < written; i++) text += buffer[i % kSize];
+	// At most two pieces: up to the end of the buffer, then from its start.
+	const size_t start = from % kSize, length = written - from, first = std::min(length, kSize - start);
+	text.resize(length);
+	memcpy(text.data(), buffer + start, first);
+	memcpy(text.data() + first, buffer, length - first);
 	next = written;
 	xSemaphoreGive(mutex);
 	return text;

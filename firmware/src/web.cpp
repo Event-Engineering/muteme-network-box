@@ -9,6 +9,7 @@
 #include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "ethernet.h"
@@ -177,21 +178,32 @@ async function refreshStatus() {
 	setTimeout(refreshStatus, 1000) // often enough to watch the button
 }
 let logFrom = null // the box's position after what is shown; null fetches everything kept
+let logBoot = null // which run of the box that position belongs to
+let logLength = 0
 async function refreshLog() {
+	let wait = 2000
 	try {
 		const reply = await (await fetch(logFrom === null ? '/log' : `/log?from=${logFrom}`, { signal: AbortSignal.timeout(3000) })).text()
-		const newline = reply.indexOf('\n'), next = Number(reply.slice(0, newline)), text = reply.slice(newline + 1)
-		// A position that went backwards means the box restarted: start again.
-		const restarted = logFrom !== null && next < logFrom
-		if (text || restarted) {
-			const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 5
-			log.textContent = (restarted ? '' : log.textContent + text).slice(-32768)
-			if (restarted) logFrom = null
-			if (atEnd) log.scrollTop = log.scrollHeight
+		const newline = reply.indexOf('\n'), [next, boot] = reply.slice(0, newline).split(' '), text = reply.slice(newline + 1)
+		if (logBoot !== null && boot !== logBoot) {
+			// The box restarted, so the position meant nothing to it: start again, with everything it has kept.
+			log.textContent = ''
+			logLength = 0
+			logFrom = null
+			wait = 0
+		} else {
+			if (text) {
+				const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 5
+				log.append(text)
+				logLength += text.length
+				if (logLength > 65536) { log.textContent = log.textContent.slice(-32768); logLength = 32768 }
+				if (atEnd) log.scrollTop = log.scrollHeight
+			}
+			logFrom = Number(next)
 		}
-		if (!restarted) logFrom = next
+		logBoot = boot
 	} catch {}
-	setTimeout(refreshLog, 2000)
+	setTimeout(refreshLog, wait)
 }
 refreshStatus()
 refreshLog()
@@ -291,7 +303,7 @@ send.onclick = async () => {
 	send.disabled = true
 	result.textContent = 'Sending, do not unplug'
 	try {
-		const reply = await fetch('/update', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body: chosen })
+		const reply = await post('/update', chosen)
 		result.textContent = await reply.text()
 		if (!reply.ok) file.value = '' // refused by the box
 	} catch { result.textContent = 'Failed: the connection was lost' }
@@ -330,7 +342,8 @@ esp_err_t sendStatus(httpd_req_t *request) {
 }
 
 // Only what is new since ?from=, so the open page sends a few hundred bytes every 2 s rather than 16 KB. Network
-// traffic seems to upset the MuteMe's touch sensing (see docs/scope.md). The first line is the next ?from=.
+// traffic seems to upset the MuteMe's touch sensing (see docs/scope.md). The first line is the next ?from=, then
+// a number that is different after every restart, as positions start again from 0.
 esp_err_t sendLog(httpd_req_t *request) {
 	size_t from = SIZE_MAX;
 	char query[32] = {}, value[16] = {};
@@ -340,7 +353,8 @@ esp_err_t sendLog(httpd_req_t *request) {
 	}
 	size_t next = 0;
 	const std::string text = log_buffer::read(from, next);
-	const std::string head = std::to_string(next) + "\n";
+	static const uint32_t boot = esp_random();
+	const std::string head = std::to_string(next) + " " + std::to_string(boot) + "\n";
 	httpd_resp_set_type(request, "text/plain");
 	httpd_resp_send_chunk(request, head.data(), head.size());
 	if (!text.empty()) httpd_resp_send_chunk(request, text.data(), text.size());

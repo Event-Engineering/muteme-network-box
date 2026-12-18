@@ -23,7 +23,8 @@ constexpr size_t kChunk = 4096;
 constexpr int kMaxTimeouts = 3;
 
 // Reads the upload into the update slot. The first chunk is held until it covers the image's description, and
-// nothing is written unless that says it is this project's firmware; `reason` then says why.
+// nothing is written unless that says it is this project's firmware. If not, `reason` says why and the rest is
+// read and dropped, so the browser gets the reason rather than a broken connection.
 esp_err_t receive(httpd_req_t *request, esp_ota_handle_t ota, std::string &reason) {
 	const auto buffer = std::make_unique<char[]>(kChunk);
 	size_t remaining = request->content_len;
@@ -33,7 +34,7 @@ esp_err_t receive(httpd_req_t *request, esp_ota_handle_t ota, std::string &reaso
 	while (remaining > 0) {
 		const int length = httpd_req_recv(request, buffer.get() + filled, std::min(remaining, kChunk - filled));
 		if (length == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < kMaxTimeouts) continue;
-		if (length <= 0) return ESP_ERR_TIMEOUT;
+		if (length <= 0) break;
 		timeouts = 0;
 		filled += length;
 		remaining -= length;
@@ -41,23 +42,16 @@ esp_err_t receive(httpd_req_t *request, esp_ota_handle_t ota, std::string &reaso
 			if (filled < firmware_image::kNeeded && remaining > 0) continue;
 			reason = firmware_image::problem(reinterpret_cast<const uint8_t *>(buffer.get()), filled,
 											 esp_app_get_description()->project_name);
-			if (!reason.empty()) {
-				// Read the rest and drop it, so the browser gets the reason rather than a broken connection.
-				while (remaining > 0) {
-					const int skipped = httpd_req_recv(request, buffer.get(), std::min(remaining, kChunk));
-					if (skipped == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < kMaxTimeouts) continue;
-					if (skipped <= 0) break;
-					remaining -= skipped;
-				}
-				return ESP_ERR_INVALID_ARG;
-			}
 			checked = true;
 		}
-		const esp_err_t err = esp_ota_write(ota, buffer.get(), filled);
-		if (err != ESP_OK) return err;
+		if (reason.empty()) {
+			const esp_err_t err = esp_ota_write(ota, buffer.get(), filled);
+			if (err != ESP_OK) return err;
+		}
 		filled = 0;
 	}
-	return ESP_OK;
+	if (!reason.empty()) return ESP_ERR_INVALID_ARG;
+	return remaining > 0 ? ESP_ERR_TIMEOUT : ESP_OK;
 }
 
 esp_err_t install(httpd_req_t *request, std::string &reason) {

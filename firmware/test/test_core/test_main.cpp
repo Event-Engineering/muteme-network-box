@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include "duration.h"
+#include "firmware_image.h"
 #include "satellite_setup.h"
 #include "address_fallback.h"
 #include "box_config.h"
@@ -675,6 +676,45 @@ static void test_no_reset_outside_the_window() {
 	TEST_ASSERT_FALSE(replugged.tick(100000 + HoldToReset::kHoldMs));
 }
 
+// The start of an image as ESP-IDF lays it out, for firmware_image.
+static std::vector<uint8_t> imageStart(const char *project, uint16_t chip = 9, uint32_t magic = 0xabcd5432) {
+	std::vector<uint8_t> bytes(firmware_image::kNeeded + 100, 0);
+	bytes[0] = 0xe9;
+	bytes[12] = chip & 0xff;
+	bytes[13] = chip >> 8;
+	for (int i = 0; i < 4; i++) bytes[32 + i] = (magic >> (8 * i)) & 0xff;
+	for (size_t i = 0; project[i] && i < 32; i++) bytes[80 + i] = project[i];
+	return bytes;
+}
+
+void test_accepts_only_this_projects_firmware() {
+	const std::string us = "muteme-network-box";
+	auto ok = imageStart("muteme-network-box");
+	TEST_ASSERT_EQUAL_STRING("", firmware_image::problem(ok.data(), ok.size(), us).c_str());
+	TEST_ASSERT_EQUAL_STRING("", firmware_image::problem(ok.data(), firmware_image::kNeeded, us).c_str());
+
+	auto other = imageStart("ESP32-S3-ETH-demo");
+	TEST_ASSERT_EQUAL_STRING("Firmware for something else (ESP32-S3-ETH-demo), not muteme-network-box",
+							 firmware_image::problem(other.data(), other.size(), us).c_str());
+	auto chip = imageStart("muteme-network-box", 0);
+	TEST_ASSERT_EQUAL_STRING("Firmware for a different chip", firmware_image::problem(chip.data(), chip.size(), us).c_str());
+	auto bootloader = imageStart("", 9, 0x50);
+	TEST_ASSERT_EQUAL_STRING("Not an app (perhaps bootloader.bin or partitions.bin? Use firmware.bin)",
+							 firmware_image::problem(bootloader.data(), bootloader.size(), us).c_str());
+	auto text = std::vector<uint8_t>(200, 'x');
+	TEST_ASSERT_EQUAL_STRING("Not a firmware file", firmware_image::problem(text.data(), text.size(), us).c_str());
+	TEST_ASSERT_EQUAL_STRING("Not a firmware file", firmware_image::problem(ok.data(), 50, us).c_str());
+
+	auto unnamed = imageStart("");
+	TEST_ASSERT_EQUAL_STRING("Firmware for something else, not muteme-network-box",
+							 firmware_image::problem(unnamed.data(), unnamed.size(), us).c_str());
+
+	// A 32-character name has no terminator.
+	auto full = imageStart("abcdefghijklmnopqrstuvwxyz012345");
+	TEST_ASSERT_EQUAL_STRING("Firmware for something else (abcdefghijklmnopqrstuvwxyz012345), not muteme-network-box",
+							 firmware_image::problem(full.data(), full.size(), us).c_str());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_colour_rounding);
@@ -714,5 +754,6 @@ int main() {
 	RUN_TEST(test_reads_the_network_form);
 	RUN_TEST(test_hold_the_muteme_to_reset);
 	RUN_TEST(test_no_reset_outside_the_window);
+	RUN_TEST(test_accepts_only_this_projects_firmware);
 	return UNITY_END();
 }

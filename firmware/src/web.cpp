@@ -152,12 +152,14 @@ function fill(id, facts) {
 		list.append(term, value)
 	}
 }
+let updateRoom = 0 // bytes, from /status
 function showStatus(text) {
 	const facts = {}
 	for (const line of text.split('\n')) {
 		const tab = line.indexOf('\t')
 		if (tab > 0) facts[line.slice(0, tab)] = line.slice(tab + 1)
 	}
+	updateRoom = Number(facts.updateRoom) || 0
 	state.textContent = facts.state || 'Unknown'
 	pill.className = 'pill ' + (kinds[facts.state] || 'bad')
 	fill('network', facts)
@@ -277,12 +279,21 @@ document.getElementById('apply').onclick = async () => {
 	} catch { applied.textContent = 'Failed: no reply from the box' }
 }
 send.onclick = async () => {
-	if (!file.files[0]) return
+	const chosen = file.files[0]
+	if (!chosen) return
+	// The box refuses these too, but only after the browser has started sending, which can look like a lost connection.
+	const kb = bytes => `${Math.round(bytes / 1024)} KB`
+	if (updateRoom && chosen.size > updateRoom) {
+		result.textContent = `Too big to be this box's firmware (${kb(chosen.size)}; it takes up to ${kb(updateRoom)})`
+		file.value = ''
+		return
+	}
 	send.disabled = true
 	result.textContent = 'Sending, do not unplug'
 	try {
-		const reply = await fetch('/update', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body: file.files[0] })
+		const reply = await fetch('/update', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body: chosen })
 		result.textContent = await reply.text()
+		if (!reply.ok) file.value = '' // refused by the box
 	} catch { result.textContent = 'Failed: the connection was lost' }
 	send.disabled = false
 }
@@ -313,6 +324,7 @@ esp_err_t sendStatus(httpd_req_t *request) {
 	add("firmware", std::string(esp_app_get_description()->version) + " (" +
 						std::string(esp_app_get_elf_sha256_str()).substr(0, 8) + ")");
 	add("started", restart::lastReason());
+	add("updateRoom", std::to_string(update::room()));
 	httpd_resp_set_type(request, "text/plain");
 	return httpd_resp_send(request, text.data(), text.size());
 }

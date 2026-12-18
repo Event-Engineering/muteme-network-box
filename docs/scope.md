@@ -135,7 +135,9 @@ tested on the PC.
   Companion address is kept. The MuteMe hold also presses the Companion button. (BOOT held during
   power-up puts the chip in download mode instead.)
 - **Updates:** over the web page. New firmware that restarts before getting a network address is replaced by
-  the previous one. Like the rest of the page there is no password, so anyone on the network can do it.
+  the previous one. Only this project's firmware is accepted: the box reads the chip and project name at the
+  start of the upload and refuses anything else (other ESP32-S3 firmware, bootloader.bin) before writing.
+  Like the rest of the page there is no password, so anyone on the network can do it.
 - **Restart:** a button on the page.
 - **Bonjour:** the page is at `http://muteme-<name>.local`. The box announces itself the way the Companion
   Satellite app does, so it shows in Companion's Surfaces > Discover list, and Setup there sets its

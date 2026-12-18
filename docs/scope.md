@@ -33,7 +33,7 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 - Front half: chamfered shell. The board sits on four M2 standoffs on its inside. Light pipes
   (unprinted 1.75 mm clear filament in 1.95 mm bores) bring the ACT, LINK and WS2812 (status)
   LEDs to the face. Face artwork as on the Plum case: "MuteMe" in Oxanium SemiBold, and icons by the
-  LEDs (heartbeat for the status light, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. ACT's and LINK's icons sit inboard of their pipes so they don't read as part of the button labels. It's
+  LEDs (heartbeat for the status light, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. Each icon sits inboard of its pipe (towards the centreline), so they don't read as part of the button labels. Icons are 4.4 mm and the button labels 3.4 mm (3.4 and 2.6 printed too small). It's
   debossed 0.6 mm, and `part = "inlay"` exports the same shapes to fill it in a second colour.
   `face_labels = false` leaves the face plain for quick test prints.
 - Nothing beside the board but wall (0.5 mm clearance), so the case is only as wide as the board.
@@ -68,7 +68,13 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 - Ports: the RJ45 window is in the back half and the USB-C window in the front half; they meet at
   the split line. The USB side is a recess shaped to the plug's moulding, which has to sink into the
   wall to reach the socket, with a 0.8 mm skin at the bottom and a slot in it for the socket. The
-  slot is open at the split, so nothing has to bridge when printed.
+  slot is open at the split, so nothing has to bridge when printed. The RJ45's face comes to
+  about the end wall's inner face, so it sits in a 0.4 mm pocket there and the window through the
+  wall is smaller than its face: 1 mm up from its bottom edge, and across, the same width as the
+  USB recess, so the two openings and their chamfers meet flush at the split. You see the
+  connector's face, not past it. Both
+  openings have a 0.6 mm chamfer on the outside. Printed and checked: no sight line past the
+  RJ45, the plug and latch clear, the chamfers meet flush and the 11 mm adapter seats.
 - No vents. Heat from the PoE module and ESP32 is around 1 W; revisit if it runs warm.
 - `scripts/render.ps1` checks each half is a clean solid with the expected number of
   through-holes, that the halves and PCB don't overlap when assembled, and that the snap bead catches.
@@ -84,11 +90,11 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 | PoE header pins (USB side) | 14 mm wide, centred, in line with the second hole column | Measured; those standoffs have flats to clear them |
 | RJ45 | 16.4 wide x 13.0 high | Measured |
 | USB side | tallest part about 3.4 mm | Measured; the case allows 5.6, set by the USB plug |
-| USB-C adapter's plug moulding | 11.0 x 6.7 mm | Measured |
+| USB-C adapter's plug moulding | 11.0 x 6.7 mm | Measured; the recess allows 14 mm wide, for other adapters |
 | Ports | centred across the board | Checked |
 | ACT/LINK LEDs | 17.78 mm apart, about 72.2 mm from the far edge | Pitch from the drawing, position measured |
 | WS2812 | 59.0 mm from the far edge, 6.0 mm from the LINK-side edge | Measured |
-| BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured; the actuator's height off the board (1.4 assumed) still to measure |
+| BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured; the actuator's height off the board (1.4) is assumed, but works on the printed case |
 | PoE module gap | 14 mm | Measured; sets the spacer's height |
 | PoE module's antenna-end holes | 33 mm from the socket-end pair, same 18.25 mm pitch, about 1.8 mm | Measured; M2 doesn't fit, size assumed |
 | PoE module PCB thickness | 1.6 mm | Estimated; sets the peg posts' height, with 0.3 mm to spare |
@@ -205,13 +211,13 @@ tested on the PC.
 2. [x] Repo and scope doc.
 3. [x] First enclosure draft from the drawing and estimates.
 4. [x] Measure the real board (with PoE module fitted) and update the parameters.
-5. [ ] Test print, check fit of board, cables and lid.
+5. [x] Test print, check fit of board, cables and lid.
 6. [ ] Firmware: see the stages above.
 
 ## Open questions
 
-- Reset/boot: answered with flexure arms in the side walls (see the enclosure section). Their feel
-  and the nub's height need checking on a print.
+- Reset/boot: answered with flexure arms in the side walls (see the enclosure section). Printed and
+  tried: the bridges print cleanly, the ties cut easily, and both buttons click and release.
 - The WS2812 is labelled IO26 on the board, but Waveshare's demo drives it from GPIO21. Confirmed:
   GPIO21 it is.
 - PC USB and PoE together: don't. The schematic joins the USB-C port's 5 V straight to the PoE module's 5 V

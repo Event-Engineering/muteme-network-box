@@ -42,9 +42,15 @@ hole_dy = 18.25;  // hole pitch across the board (drawing)
 /* [Connectors, at the PCB's connector edge] */
 rj45_w = 16.4;      // measured: RJ45 body width
 rj45_h = 13.0;      // measured: RJ45 height off the RJ45-side surface
+rj45_clr = 0.2;     // around the RJ45 in its pocket
+rj45_proud = 0.3;   // the RJ45's face past the PCB's edge: "barely", so about up to the wall's inner face
+rj45_pocket = 0.4;  // pocket in the end wall's inner face, in case the RJ45 stands a little prouder
+rj45_frame = 1.0;   // the window overlaps the RJ45's face by this at the bottom, below the jack's mouth,
+                    // so there's no line of sight past it into the case. Across, it matches the USB recess
+port_chamfer = 0.6; // on the outside edges of both port openings
 usb_h = 3.3;        // USB-C receptacle height off the USB-side surface
 usb_plug_h = 6.7;   // measured: USB-C adapter's plug moulding, which must fit the port window
-usb_plug_w = 11.0;  // measured
+usb_plug_w = 14.0;  // 11.0 measured on ours; room for adapters up to 14 mm wide
 usb_plug_clr = 0.3; // around the plug moulding in its recess
 usb_plug_r = 2.5;   // recess's corner radius
 usb_w = 9.0;        // USB-C receptacle width
@@ -61,8 +67,8 @@ led_h = 0.9;        // LED height off the PCB
 pipe_d = 1.75;      // unprinted clear filament, pushed into the guide
 pipe_fit = 0.2;     // 1.95 mm bore, as on the Plum case
 pipe_gap = 0.3;     // rod end to LED
-icon_size = 3.4;    // LED icons, as on the Plum case
-icon_stroke = 0.7;  // line width: two passes of a 0.4 mm nozzle
+icon_size = 4.4;    // LED icons (3.4 printed too small)
+icon_stroke = 0.8;  // line width: two passes of a 0.4 mm nozzle
 icon_gap = 1.2;     // pipe bore to icon
 
 /* [PoE module (on the RJ45 side)] */
@@ -143,7 +149,7 @@ flex_tie = 0.6;     // breakaway tie across the slot at the free end, so the arm
                     // from the root to it instead of hanging. Cut it after printing; 0 leaves it out
 nub_gap = 0.3;      // nub to the actuator at rest: must be clear, or the button is held down
 nub_w = 2.4;        // along the board
-nub_h = 1.8;        // off the board, at its tip
+nub_h = 1.6;        // off the board, at its tip
 dimple_d = 3.0;     // finger or pen-tip dimple on the outside, over the nub
 dimple_depth = 0.3;
 
@@ -162,7 +168,7 @@ label = "MuteMe";
 label_size = 7;
 label_depth = 0.6;
 label_font = "Oxanium:style=SemiBold"; // must be installed; OpenSCAD silently substitutes otherwise
-btn_label_size = 2.6;  // BOOT and RESET, on the face by each flexure (only with btn_flex)
+btn_label_size = 3.4;  // (2.6 printed too small) BOOT and RESET, on the face by each flexure (only with btn_flex)
 btn_label_font = "Oxanium:style=Bold"; // bold, so the strokes survive a 0.4 mm nozzle at this size
 btn_label_inset = 0.6; // from the cavity's edge, keeping clear of the face's chamfer
 
@@ -213,13 +219,19 @@ leds = [["ACT",  [pcb_x0 + led_x, pcb_cy + led_pitch / 2]],
 
 // port windows: RJ45 below the split, USB plug moulding above it
 usb_cz = usb_face + usb_h / 2;
-port_z0 = -(rj45_h + 0.5);
+port_z0 = -(rj45_h + rj45_clr);
 port_z1 = usb_cz + usb_plug_h / 2 + usb_plug_clr;
-rj45_win_w = rj45_w + 1.0;      // back half
+rj45_win_w = rj45_w + 2 * rj45_clr; // back half: the pocket
+// and the window through the wall: as wide as the USB recess, so the two openings and their
+// chamfers meet flush at the split
+rj45_ap_w = usb_plug_w + 2 * usb_plug_clr;
+rj45_ap_z0 = -rj45_h + rj45_frame;
 
 assert(port_z1 < face_in, "USB plug moulding doesn't fit under the face: raise usb_side_h");
 assert(poe_gap + poe_t < poe_top, "PoE module is deeper than the cavity: raise poe_top");
 assert(lip_t + lip_fit + standoff_r < wall, "socket-end standoffs poke through the wall");
+assert(rj45_w - rj45_ap_w >= 1.2, "RJ45 window too wide to hide the connector's edges: narrow the USB recess");
+assert(rj45_proud < conn_clr + rj45_pocket, "RJ45 stands prouder than its pocket: deepen rj45_pocket");
 assert(wall - lip_t - lip_fit - bead >= 0.8, "wall too thin outside the groove");
 
 assert(usb_side_h + face_t - pilot_depth >= 1.2, "screw pilots too close to the front face");
@@ -227,7 +239,7 @@ assert(usb_side_h + face_t - pilot_depth >= 1.2, "screw pilots too close to the 
 assert(nub_gap > 0, "the nubs would hold the buttons down");
 assert(nub_y1 - nub_y0 >= 0.4, "nub too short: the actuators come out past the arms");
 assert(btn_cx - nub_w / 2 > flex_x0 + 1 && btn_cx + nub_w / 2 < flex_x1 - 1, "button isn't within its flexure arm");
-assert(nub_z1 + nub_y1 - nub_y0 <= flex_h, "nub's sloped top rises above the arm: raise flex_h");
+assert(nub_z1 + nub_y1 - nub_y0 <= flex_h - 0.1, "nub's sloped top reaches the arm's top: raise flex_h");
 assert(flex_top <= face_in - 0.8, "flexure opening too close to the front face: lower flex_h");
 
 eps = 0.01;
@@ -267,9 +279,29 @@ module usb_socket(clr, x0, len) {
         linear_extrude(len) rrect2d([w, h], h / 2);
 }
 
-module port_window(z0, z1, w) {
-    translate([inner_l - 1, port_cy - w / 2, z0])
-        cube([wall + 2, w, z1 - z0]);
+// 45-degree chamfer round a port opening's outside edge. profile is the opening's (convex) outline
+// in the end wall's plane, as (y, z).
+module port_chamfer() {
+    x = inner_l + wall;
+    // The opening itself must be cut from the same outline with yz_extrude, so the chamfer meets
+    // its walls at exactly the same vertices: built another way they differ by float noise, which
+    // a slicer welds into sliver faces and reports as non-manifold.
+    hull() {
+        yz_extrude(x - port_chamfer, x - port_chamfer + eps) children();
+        // (the outer outline sits beyond the end face, so the chamfer crosses it rather than
+        // putting vertices on it)
+        yz_extrude(x + 0.5, x + 1.5) offset(delta = port_chamfer + 0.5) children();
+    }
+}
+
+module rj45_profile() { translate([port_cy - rj45_ap_w / 2, rj45_ap_z0]) square([rj45_ap_w, lip_h + 1 - rj45_ap_z0]); }
+
+// the USB plug recess's outline, which runs straight on to the split
+module usb_profile() {
+    w = usb_plug_w + 2 * usb_plug_clr;
+    h = usb_plug_h + 2 * usb_plug_clr;
+    translate([port_cy - w / 2, usb_cz - h / 2]) rrect2d([w, h], usb_plug_r);
+    translate([port_cy - w / 2, -1]) square([w, usb_cz + 1]);
 }
 
 // the y = 0 side, and a mirrored copy for the other long side
@@ -365,7 +397,11 @@ module back_shell() {
         for (h = holes) translate([h.x, h.y, -back_depth + floor_t])
             cylinder(d = nut_relief_d, h = poe_top);
         // port window, RJ45 part (the lip is cut too)
-        port_window(port_z0, lip_h + 1, rj45_win_w);
+        // the connector stops at about the wall's inner face, in a shallow pocket, and the window
+        // through the wall is smaller than its face
+        translate([inner_l - 1, port_cy - rj45_win_w / 2, port_z0]) cube([1 + rj45_pocket, rj45_win_w, lip_h + 1 - port_z0]);
+        yz_extrude(inner_l - 1, inner_l + wall + 1) rj45_profile();
+        port_chamfer() rj45_profile();
         // flange holes, countersunk on the visible side
         if (ears) for (x = [-wall + flange_hole_inset, inner_l + wall - flange_hole_inset],
              y = [-wall - flange_w / 2, inner_w + wall + flange_w / 2])
@@ -414,7 +450,8 @@ module front() {
                     rrect2d([standoff_d, lip_t + lip_fit + standoff_r + pins_y0], standoff_r);
         }
         // PoE header pins, which come close to the STATUS light pipe guide
-        translate([pins_x - 1.6, pins_y0, usb_face - 1]) cube([3.2, pins_w, poe_pins_h + 1.6]);
+        // (a hair wider than the gap between the standoff blocks, so it doesn't share their faces)
+        translate([pins_x - 1.6, pins_y0 - 0.05, usb_face - 1]) cube([3.2, pins_w + 0.1, poe_pins_h + 1.6]);
         // relief for the BOOT/RESET buttons, which overhang the board's edges
         both_sides() translate([pcb_x0 + btn_x - btn_w / 2, -btn_relief, -eps])
             cube([btn_w, btn_relief + eps, usb_face + btn_h]);
@@ -424,12 +461,12 @@ module front() {
         for (l = leds) translate([l[1].x, l[1].y, 0]) cylinder(d = pipe_d + pipe_fit, h = front_h + 1);
         // port window, USB part
         // a recess for the plug's moulding, with a slot for the socket through the skin at the bottom
-        usb_shape(usb_plug_clr, inner_l + usb_skin, wall + 2);
+        yz_extrude(inner_l + usb_skin, inner_l + wall + 1) usb_profile();
         usb_socket(usb_clr, inner_l - 1, wall + 2);
-        // both run straight on to the split, so nothing overhangs or bridges when printed face down
-        translate([inner_l + usb_skin, port_cy - usb_plug_w / 2 - usb_plug_clr, -1])
-            cube([wall + 2, usb_plug_w + 2 * usb_plug_clr, usb_cz + 1]);
+        // the recess (its outline) and the slot both run straight on to the split, so nothing
+        // overhangs or bridges when printed face down
         translate([inner_l - 1, port_cy - usb_w / 2 - usb_clr, -1]) cube([wall + 2, usb_w + 2 * usb_clr, usb_cz + 1]);
+        port_chamfer() usb_profile();
         if (face_labels) face_text();
         if (btn_flex) both_sides() flex_cut();
     }
@@ -454,15 +491,17 @@ module flex_arm() {
         union() {
             yz_extrude(flex_x0, flex_x1 + eps)
                 translate([-wall, 0]) square([flex_t, flex_h]);
-            // breakaway tie: a post across the slot from the wall to the arm's free end
-            if (flex_tie > 0) translate([flex_x0, -wall, flex_h - eps]) cube([flex_tie, flex_t, flex_gap + 2 * eps]);
+            // breakaway tie: a post across the slot from the wall to the arm's free end (set in from
+            // the outside face, so it doesn't share it)
+            if (flex_tie > 0) translate([flex_x0, -wall + 0.2, flex_h - eps]) cube([flex_tie, flex_t - 0.2, flex_gap + 2 * eps]);
             // nub, its top sloped at 45 degrees
             yz_extrude(btn_cx - nub_w / 2, btn_cx + nub_w / 2)
                 polygon([[nub_y0 - eps, nub_z0], [nub_y1, nub_z0], [nub_y1, nub_z1],
                          [nub_y0 - eps, nub_z1 + nub_y1 - nub_y0 + eps]]);
-            // the lip no longer runs here, so its recess is filled to make a solid root
+            // the lip no longer runs here, so its recess is filled to make a solid root (kept inside
+            // the outer skin, so it doesn't run along the corner's curve)
             intersection() {
-                linear_extrude(lip_h + 0.2 + eps) outer2d();
+                linear_extrude(lip_h + 0.2 + eps) offset(delta = -0.3) outer2d();
                 translate([flex_x1, -wall - 1, 0]) cube([inner_l + 0.2 - flex_x1, wall + 1, lip_h + 0.2 + eps]);
             }
         }
@@ -509,11 +548,11 @@ module face_art2d() {
     if (label != "")
         translate([inner_l * 0.36, inner_w / 2])
             text(label, size = label_size, font = label_font, halign = "center", valign = "center");
-    // icons beside their pipes: STATUS's towards the far end, ACT's and LINK's inboard, towards the
-    // centreline, so the long edges are left to the button labels
+    // each icon inboard of its pipe, towards the centreline, so the long edges are left to the
+    // button labels
     d = (pipe_d + pipe_fit) / 2 + icon_gap + icon_size / 2;
     for (l = leds) {
-        off = l[0] == "STATUS" ? [-d, 0] : [0, l[1].y > pcb_cy ? -d : d];
+        off = [0, l[1].y > pcb_cy ? -d : d];
         translate(l[1] + off) {
             if (l[0] == "ACT") icon_act();
             else if (l[0] == "LINK") icon_link();
@@ -590,10 +629,15 @@ module plug_solid() {
     usb_socket(0, inner_l - 1, 2); // the socket, as if it overhung the PCB
 }
 
+// the RJ45 body, for the clash check
+module rj45_solid() {
+    translate([pcb_x0 + pcb_l - 21, port_cy - rj45_w / 2, -rj45_h]) cube([21 + rj45_proud, rj45_w, rj45_h]);
+}
+
 // ---- Board stand-in, for the assembly view only ----
 module board_dummy() {
     color("darkgreen") translate([pcb_x0, pcb_y0, 0]) cube([pcb_l, pcb_w, pcb_t]);
-    color("silver") translate([pcb_x0 + pcb_l - 21, port_cy - rj45_w / 2, -rj45_h]) cube([21, rj45_w, rj45_h]);
+    color("silver") rj45_solid();
     color("silver") translate([pcb_x0 + pcb_l - 7.5, port_cy - 4.5, usb_face]) cube([7.5, 9, usb_h]);
     for (l = leds) color("yellow") translate([l[1].x - 0.8, l[1].y - 0.5, usb_face]) cube([1.6, 1, led_h]);
     color("black") buttons_solid();
@@ -636,6 +680,7 @@ if (part == "back") {
     intersection() { union() { back(); front(); } union() { pins_solid(); plug_solid(); } }
     intersection() { translate([0, 0, 0.02]) front(); translate([0, 0, 0.01]) pcb_solid(); }
     intersection() { translate([0, 0, 0.02]) front(); buttons_solid(); }
+    intersection() { back(); translate([0, 0, -0.01]) rj45_solid(); }
 } else {
     color("dimgrey") back();
     board_dummy();

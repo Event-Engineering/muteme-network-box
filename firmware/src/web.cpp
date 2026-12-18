@@ -466,12 +466,31 @@ esp_err_t saveSetup(httpd_req_t *request) {
 	return httpd_resp_sendstr(request, "OK");
 }
 
-esp_err_t add(httpd_handle_t server, const char *path, esp_err_t (*handler)(httpd_req_t *),
-			  httpd_method_t method = HTTP_GET) {
+using Handler = esp_err_t (*)(httpd_req_t *);
+
+// The network host name as it was at start-up, which is when it is set.
+std::string ownName;
+
+// Every request comes through here, and is only answered if it was addressed to this box (see isOwnHost).
+esp_err_t guarded(httpd_req_t *request) {
+	char host[80] = {};
+	const esp_err_t err = httpd_req_get_hdr_value_str(request, "Host", host, sizeof host);
+	// With no Host header it isn't from a browser, which is where the danger is.
+	if (err != ESP_ERR_NOT_FOUND && (err != ESP_OK || !isOwnHost(host, ownName))) {
+		ESP_LOGW(kTag, "Refused a request addressed to another name");
+		const std::string message = "Open this box by its IP address or at http://" + ownName + ".local/";
+		httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, message.c_str());
+		return ESP_FAIL; // close the connection, as a body may be unread
+	}
+	return reinterpret_cast<Handler>(request->user_ctx)(request);
+}
+
+esp_err_t add(httpd_handle_t server, const char *path, Handler handler, httpd_method_t method = HTTP_GET) {
 	httpd_uri_t uri = {};
 	uri.uri = path;
 	uri.method = method;
-	uri.handler = handler;
+	uri.handler = guarded;
+	uri.user_ctx = reinterpret_cast<void *>(handler);
 	return httpd_register_uri_handler(server, &uri);
 }
 
@@ -484,6 +503,7 @@ bool isFromOurPage(httpd_req_t *request) {
 }
 
 esp_err_t start() {
+	ownName = hostName(settings::box());
 	httpd_handle_t server = nullptr;
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.stack_size = 8192;

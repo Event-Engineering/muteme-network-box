@@ -138,6 +138,10 @@ tested on the PC.
   the previous one. Only this project's firmware is accepted: the box reads the chip and project name at the
   start of the upload and refuses anything else (other ESP32-S3 firmware, bootloader.bin) before writing.
   Like the rest of the page there is no password, so anyone on the network can do it.
+- **Who the page answers:** only requests addressed to an IP address, the box's host name or its `.local`
+  name. Anything else gets a 403, so a web site can't point a name of its own at the box and drive the page
+  through someone's browser (DNS rebinding). A name the network's own DNS gives the box is refused too: use
+  the address or the `.local` name.
 - **Restart:** a button on the page.
 - **Bonjour:** the page is at `http://muteme-<name>.local`. The box announces itself the way the Companion
   Satellite app does, so it shows in Companion's Surfaces > Discover list, and Setup there sets its

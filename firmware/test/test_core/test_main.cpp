@@ -676,6 +676,23 @@ static void test_no_reset_outside_the_window() {
 	TEST_ASSERT_FALSE(replugged.tick(100000 + HoldToReset::kHoldMs));
 }
 
+void test_only_answers_to_its_own_host_names() {
+	const std::string name = "muteme-orange";
+	TEST_ASSERT_TRUE(isOwnHost("192.168.9.47", name));
+	TEST_ASSERT_TRUE(isOwnHost("192.168.0.100:80", name));
+	TEST_ASSERT_TRUE(isOwnHost("muteme-orange", name));
+	TEST_ASSERT_TRUE(isOwnHost("MuteMe-Orange.local", name));
+	TEST_ASSERT_TRUE(isOwnHost("muteme-orange.local.:8080", name));
+	// A name someone else controls, however it is dressed up.
+	TEST_ASSERT_FALSE(isOwnHost("evil.example", name));
+	TEST_ASSERT_FALSE(isOwnHost("muteme-orange.evil.example", name));
+	TEST_ASSERT_FALSE(isOwnHost("muteme-orange.local.evil.example", name));
+	TEST_ASSERT_FALSE(isOwnHost("192.168.9.47.evil.example", name));
+	TEST_ASSERT_FALSE(isOwnHost("muteme-blue.local", name));
+	TEST_ASSERT_FALSE(isOwnHost("", name));
+	TEST_ASSERT_FALSE(isOwnHost("[fe80::1]:80", name));
+}
+
 // The start of an image as ESP-IDF lays it out, for firmware_image.
 static std::vector<uint8_t> imageStart(const char *project, uint16_t chip = 9, uint32_t magic = 0xabcd5432) {
 	std::vector<uint8_t> bytes(firmware_image::kNeeded + 100, 0);
@@ -755,5 +772,6 @@ int main() {
 	RUN_TEST(test_hold_the_muteme_to_reset);
 	RUN_TEST(test_no_reset_outside_the_window);
 	RUN_TEST(test_accepts_only_this_projects_firmware);
+	RUN_TEST(test_only_answers_to_its_own_host_names);
 	return UNITY_END();
 }

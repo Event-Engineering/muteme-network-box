@@ -23,7 +23,7 @@ firmware that talks to Companion. The Companion side is the `companion-surface-m
 
 OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 
-- FDM, PETG. About 80 x 28 x 32 mm; the flange makes it 52 mm across.
+- FDM, PETG. About 81 x 28 x 32 mm; the flange makes it 52 mm across.
 - Two halves that sandwich the board, split on the plane of the board's RJ45-side surface. The
   board's faces are the "RJ45 side" (RJ45, PoE module, ESP32) and the "USB side" (USB-C, SD
   slot, ACT/LINK LEDs, WS2812); neither is "top".
@@ -32,20 +32,43 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
   with four countersunk holes for 4 mm screws (`ears = false` leaves it off and chamfers the back edge to match the front). A lip around its rim locates the front half.
 - Front half: chamfered shell. The board sits on four M2 standoffs on its inside. Light pipes
   (unprinted 1.75 mm clear filament in 1.95 mm bores) bring the ACT, LINK and WS2812 (STATUS)
-  LEDs to the face, with debossed labels, plus a debossed name (parameter).
+  LEDs to the face. Face artwork as on the Plum case: "MuteMe" in Oxanium SemiBold, and icons by the
+  LEDs (heartbeat for STATUS, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. ACT's and LINK's icons sit inboard of their pipes so they don't read as part of the button labels. It's
+  debossed 0.6 mm, and `part = "inlay"` exports the same shapes to fill it in a second colour.
+  `face_labels = false` leaves the face plain for quick test prints.
 - Nothing beside the board but wall (0.5 mm clearance), so the case is only as wide as the board.
-- Board fixing: four M2 x 6 screws into the front half's standoffs, fitted before the PoE module is
-  plugged in. The board is held whatever the module's height. The back half's walls are cut back
+- Board fixing: into the front half's standoffs. Two M2 x 6 at the far end; at the socket end two
+  M2 x 20 (from the kit) go through the PoE module, the spacer and the board. The standoffs run into the walls, and the
+  lip has gaps for them. The back half's walls are cut back
   around the screws, so M2 nuts and ordinary screw heads clear them.
-- Case fixing: the back half snaps on. A bead along the outside of its lip clicks into a groove in
-  the front half's wall. It runs along both long sides and the middle of the far end, skipping the
-  stiff corners, the buttons and the connector end. The walls bow along the print layers, not
+- Spacer: printed, U-shaped, 14 mm tall, between the board and the PoE module. The module only has
+  holes over the socket-end pair. The cross-piece goes on the far-end side of the PoE header, where
+  there's 1.5 to 2 mm before the magnetics.
+- Locating the halves lengthways: the long stretches of lip fit between the standoff blocks with 0.1 mm
+  to spare at each end.
+- Module's antenna end: two posts on the back half's floor, 33 mm from the socket-end holes, each with
+  a 1.4 mm peg that goes into the module's hole (too small for M2) as the case closes.
+- Case fixing: the back half snaps on. A 0.7 mm bead along the outside of its lip clicks into a
+  groove in the front half's wall, along both long sides. It skips the stiff corners and both ends,
+  and stops at the second pair of standoffs to leave the walls from there on free for the button
+  flexures. The connector end is held by the standoff keys and the board screws. The groove sits slightly high to pull the halves
+  together. (First print: a 0.4 mm bead with 0.15 mm fit was far too loose.) The walls bow along the print layers, not
   across them. (Snap arms were tried first: printed upright, they would split between layers.) A
   notch at the far end takes a screwdriver to open it. No case screws.
-- The BOOT/RESET buttons overhang the board's long edges slightly, so the front half's walls are
-  relieved around them.
+- BOOT/RESET: the buttons push sideways from the board's long edges (BOOT on the ACT side). With
+  `btn_flex` on, each side wall of the front half has a springy arm, 1 mm thick and about 12 mm long, rooted
+  near the connector end and free at the standoff block, so it bends along the print layers. A nub
+  on its inside sits 0.3 mm off the button at rest; a shallow dimple outside marks where to press. Face
+  down, the arm's first layer would hang off its root (a 45-degree slot doesn't help: it either fuses
+  or hangs), so a 0.6 mm breakaway tie joins its free end to the wall across a flat 0.8 mm slot, and
+  that layer bridges instead. **Cut both ties with a knife after printing.** With `btn_flex` off the
+  walls are plain, relieved around the buttons; the back half is the same either way. BOOT is how
+  the network reset works in the case, and BOOT plus RESET is the only USB recovery, since the port
+  is a USB host.
 - Ports: the RJ45 window is in the back half and the USB-C window in the front half; they meet at
-  the split line. The USB window is narrower so it clears the light pipes.
+  the split line. The USB side is a recess shaped to the plug's moulding, which has to sink into the
+  wall to reach the socket, with a 0.8 mm skin at the bottom and a slot in it for the socket. The
+  slot is open at the split, so nothing has to bridge when printed.
 - No vents. Heat from the PoE module and ESP32 is around 1 W; revisit if it runs warm.
 - `scripts/render.ps1` checks each half is a clean solid with the expected number of
   through-holes, that the halves and PCB don't overlap when assembled, and that the snap bead catches.
@@ -58,14 +81,17 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 | Hole pattern | 54.15 x 18.25 mm, first column 1.58 mm from the far (antenna) end | Waveshare drawing |
 | Hole size | M2 | The kit comes with M2 screws |
 | PoE module | 18.5 to 19 mm off the board in total, no wider than the PCB | Measured; the cavity allows 20 |
+| PoE header pins (USB side) | 14 mm wide, centred, in line with the second hole column | Measured; those standoffs have flats to clear them |
 | RJ45 | 16.4 wide x 13.0 high | Measured |
 | USB side | tallest part about 3.4 mm | Measured; the case allows 5.6, set by the USB plug |
 | USB-C adapter's plug moulding | 11.0 x 6.7 mm | Measured |
 | Ports | centred across the board | Checked |
 | ACT/LINK LEDs | 17.78 mm apart, about 72.2 mm from the far edge | Pitch from the drawing, position measured |
 | WS2812 | 59.0 mm from the far edge, 6.0 mm from the LINK-side edge | Measured |
-| BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured |
-| PoE module gap and PCB thickness | 11 mm, 1.6 mm | Estimated; only used for the assembly view and a depth check |
+| BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured; the actuator's height off the board (1.4 assumed) still to measure |
+| PoE module gap | 14 mm | Measured; sets the spacer's height |
+| PoE module's antenna-end holes | 33 mm from the socket-end pair, same 18.25 mm pitch, about 1.8 mm | Measured; M2 doesn't fit, size assumed |
+| PoE module PCB thickness | 1.6 mm | Estimated; sets the peg posts' height, with 0.3 mm to spare |
 
 All of it is a named parameter at the top of the .scad file.
 
@@ -158,8 +184,8 @@ tested on the PC.
 
 ## Open questions
 
-- Reset/boot: the buttons push sideways from the board's long edges, about 7 mm in from the case
-  wall, so a pin-hole would need a printed plunger. Worth it, or network updates only?
+- Reset/boot: answered with flexure arms in the side walls (see the enclosure section). Their feel
+  and the nub's height need checking on a print.
 - The WS2812 is labelled IO26 on the board, but Waveshare's demo drives it from GPIO21. Confirmed:
   GPIO21 it is.
 - PC USB and PoE together: Waveshare doesn't say whether it's safe. Until that's checked on the

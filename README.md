@@ -20,12 +20,24 @@ To render both STLs into `out/` and run the checks (warnings, hole counts, overl
 .\scripts\render.ps1
 ```
 
-Print in PETG: the back half flange-down, the front half face-down. The `back`, `front` and
+Print in PETG: the back half flange-down, the front half face-down.
+
+The face artwork can be printed as a two-colour inlay: load `muteme-box-front.stl` and
+`muteme-box-inlay.stl` together as one object with two parts, and give the inlay the second colour.
+They share coordinates, so they line up. Use `muteme-box-front-plain.stl` for quick test prints.
+`muteme-box-front-no-flex.stl` has plain side walls instead of the BOOT/RESET flexures
+(`btn_flex = false`); it fits the same back half.
+Each flexure arm has a thin breakaway tie at its free end (by the standoff) so it prints without
+support: cut both with a knife before fitting the board.
+The text needs the Oxanium font installed where OpenSCAD runs; without it OpenSCAD quietly uses
+another font. The `back`, `front` and
 `print` outputs are already oriented.
 
 ### Hardware
 
-- 4x M2 x 6 screws, heads no wider than about 3.6 mm at the connector end (the PoE header is close): board to the front half, before the PoE module is plugged in.
+- 2x M2 x 6 screws: far end of the board to the front half.
+- 2x M2 x 20 screws (from the Waveshare kit): socket end, through the PoE module, the printed spacer and the board into the front half.
+- The printed spacer (`part = "spacer"`), its cross-piece on the antenna side of the PoE header.
 - 1.75 mm clear filament, unprinted, three short lengths: light pipes. Push each in until it stops on the LED, then trim flush with the face.
 - 4x 4 mm countersunk screws: wall mounting. Or set `ears = false` for a plain back (tape or Velcro).
 - USB-C male to USB-A female adapter, plus the MuteMe's own lead.

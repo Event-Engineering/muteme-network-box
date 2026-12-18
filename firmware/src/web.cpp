@@ -30,6 +30,7 @@ constexpr char kTag[] = "web";
 
 constexpr char kPage[] = R"(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23222'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23a050ff' stroke-width='4'/%3E%3C/svg%3E">
 <title>MuteMe box</title>
 <style>
 :root{color-scheme:light dark;--bg:#f3f4f6;--card:#fff;--text:#1f2328;--muted:#6b7280;--line:#d6d9de;--field:#fff;--accent:#2563eb;--accent-text:#fff}
@@ -60,10 +61,12 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .end{display:flex;gap:.75rem;align-items:center;margin-left:auto}
 .row input:not([type=file]){flex:1 1 10rem}
-#look,#colour,#statuslight,#mutemelight{flex:1 1 0;min-width:0}
+#look,#colour,#statuslight,#mutemelight,#mode{flex:1 1 0;min-width:0}
 input,select,button{font:inherit;color:inherit;height:2.2rem;border-radius:6px;border:1px solid var(--line);background:var(--field);padding:0 .6rem}
 input:not([type=file]){width:100%;min-width:0}
 input[type=file]{border:0;padding:0;height:auto;background:none}
+input[type=file]::file-selector-button{font:inherit;color:inherit;height:2.2rem;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:0 1rem;margin-right:.75rem;cursor:pointer}
+input[type=file]::file-selector-button:hover{border-color:var(--muted)}
 button{background:var(--card);cursor:pointer;padding:0 1rem}
 button:hover{border-color:var(--muted)}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:rgba(0,0,0,.25)}
@@ -79,7 +82,7 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 <main>
 <header><div style="flex:1"><h1 id="name">MuteMe box</h1>
 <div id="pill" class="pill"><span class="dot"></span><span id="state">Loading</span></div></div>
-<div class="row"><button id="identify" title="Flashes the MuteMe and the STATUS light for 10 s">Identify</button>
+<div class="row"><button id="identify" title="Flashes the MuteMe and the status light for 10 s">Identify</button>
 <button id="restart" title="Restarts the box; the MuteMe drops out of Companion for a few seconds">Restart</button></div></header>
 <section><div class="facts">
 <div><h3>Network</h3><dl id="network"></dl></div>
@@ -93,9 +96,9 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 <option value="steady">Steady</option><option value="flash">Flashing</option></select>
 <select id="colour"><option>red</option><option>green</option><option>yellow</option><option>blue</option>
 <option>purple</option><option>cyan</option><option>white</option></select></div>
-<label for="statuslight">STATUS light</label><div class="row"><select id="statuslight"><option value="normal">Normal</option>
+<label for="statuslight">Status light</label><div class="row"><select id="statuslight"><option value="normal">Normal</option>
 <option value="dim">Dim</option><option value="off">Off</option></select></div>
-<label for="mutemelight">MuteMe light</label><div class="row"><select id="mutemelight"><option value="normal">Normal</option>
+<label for="mutemelight">MuteMe ring</label><div class="row"><select id="mutemelight"><option value="normal">Normal</option>
 <option value="dim">Dim</option></select>
 <span class="end"><span id="boxsaved" class="reply"></span><button id="savebox" class="primary">Save</button></span></div>
 </div></section>
@@ -126,7 +129,7 @@ const swatches = { red: '#ef4444', green: '#22c55e', yellow: '#eab308', blue: '#
 const columns = {
 	network: [['address', 'Address'], ['mask', 'Mask'], ['gateway', 'Gateway'], ['host', 'Host name'], ['mac', 'MAC'], ['link', 'Link']],
 	surface: [['companion', 'Companion'], ['connectedFor', 'Connected for'], ['reconnects', 'Reconnects'], ['muteme', 'MuteMe'],
-		['button', 'Button'], ['led', 'LED']],
+		['button', 'Button'], ['led', 'MuteMe ring']],
 }
 function fill(id, facts) {
 	const list = document.getElementById(id)

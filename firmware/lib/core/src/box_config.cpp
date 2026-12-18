@@ -89,7 +89,7 @@ BoxParse parseBoxForm(const std::string &body) {
 	if (!colour) return {std::nullopt, "Choose one of the MuteMe's colours"};
 	config.colour = *colour;
 	const auto status = brightnessFromName(lines[3].empty() ? "normal" : lines[3]);
-	if (!status) return {std::nullopt, "Choose normal, dim or off for the STATUS light"};
+	if (!status) return {std::nullopt, "Choose normal, dim or off for the status light"};
 	config.statusLight = *status;
 	const auto muteMe = brightnessFromName(lines[4].empty() ? "normal" : lines[4]);
 	if (!muteMe || *muteMe == Brightness::Off) return {std::nullopt, "Choose normal or dim for the MuteMe"};

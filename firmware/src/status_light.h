@@ -1,4 +1,4 @@
-// The board's RGB LED, which shows through the case as STATUS.
+// The board's RGB LED, which shows through the case as the status light.
 #pragma once
 
 #include "box_config.h"

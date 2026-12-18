@@ -11,7 +11,7 @@ esp_err_t start();
 
 // For the web page: lines of "key<tab>value". Safe from any task.
 std::string status();
-// Flash the MuteMe and the STATUS light for a while.
+// Flash the MuteMe and the status light for a while.
 void identify();
 
 } // namespace app

@@ -25,7 +25,7 @@ std::string displayName(const BoxConfig &config);
 std::string hostName(const BoxConfig &config);
 
 // From the page's lines: name, look ("off", "steady" or "flash"), colour ("red", "green", ...), then the
-// STATUS light's and the MuteMe's brightness ("normal", "dim", or "off" for the STATUS light only). Missing
+// status light's and the MuteMe's brightness ("normal", "dim", or "off" for the status light only). Missing
 // brightness lines mean normal.
 struct BoxParse {
 	std::optional<BoxConfig> config;

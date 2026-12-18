@@ -73,7 +73,7 @@ void load() {
 	}
 	ESP_LOGI(kTag, "Name: %s, LED when Companion does not have it: %s %s", displayName(boxConfig).c_str(),
 			 lookName(boxConfig.look), colourName(boxConfig.colour));
-	ESP_LOGI(kTag, "Brightness: STATUS light %s, MuteMe %s", brightnessName(boxConfig.statusLight),
+	ESP_LOGI(kTag, "Brightness: status light %s, MuteMe %s", brightnessName(boxConfig.statusLight),
 			 brightnessName(boxConfig.muteMe));
 	ESP_LOGI(kTag, "Companion address: %s", companion.empty() ? "not set" : companion.c_str());
 	logNetwork("Box address", net);

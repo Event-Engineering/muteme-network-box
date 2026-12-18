@@ -31,9 +31,9 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 - Back half (against the wall): deep enough for the RJ45 and PoE module. Chamfered wall flange
   with four countersunk holes for 4 mm screws (`ears = false` leaves it off and chamfers the back edge to match the front). A lip around its rim locates the front half.
 - Front half: chamfered shell. The board sits on four M2 standoffs on its inside. Light pipes
-  (unprinted 1.75 mm clear filament in 1.95 mm bores) bring the ACT, LINK and WS2812 (STATUS)
+  (unprinted 1.75 mm clear filament in 1.95 mm bores) bring the ACT, LINK and WS2812 (status)
   LEDs to the face. Face artwork as on the Plum case: "MuteMe" in Oxanium SemiBold, and icons by the
-  LEDs (heartbeat for STATUS, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. ACT's and LINK's icons sit inboard of their pipes so they don't read as part of the button labels. It's
+  LEDs (heartbeat for the status light, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. ACT's and LINK's icons sit inboard of their pipes so they don't read as part of the button labels. It's
   debossed 0.6 mm, and `part = "inlay"` exports the same shapes to fill it in a second colour.
   `face_labels = false` leaves the face plain for quick test prints.
 - Nothing beside the board but wall (0.5 mm clearance), so the case is only as wide as the board.
@@ -110,7 +110,7 @@ tested on the PC.
 - **When Companion doesn't have the surface** (unreachable, not set, or still connecting after power-up):
   the MuteMe is off (default), steady or flashing once a second, in a colour chosen on the page.
 - **Identify:** a tick box in the surface's settings in Companion, as in the plugin, and a button on the
-  page that flashes the MuteMe and the STATUS light white for 10 s. The STATUS light finds the box
+  page that flashes the MuteMe and the status light white for 10 s. The status light finds the box
   itself, even without a MuteMe.
 - **Name:** set on the page. Shown as the page's heading and sent to Companion as the surface's product
   name, so boxes can be told apart; changing it reconnects to Companion at once. It is also the network
@@ -121,7 +121,7 @@ tested on the PC.
   the MuteMe's model, the button live, the LED's colour), plus uptime, firmware and why the box last
   started: power on, crash, watchdog, brownout, or a restart it made itself (update, address change,
   network reset, the page's Restart button).
-- **Brightness:** for a dark room, the STATUS light can be normal, dim (a quarter) or off, and the MuteMe
+- **Brightness:** for a dark room, the status light can be normal, dim (a quarter) or off, and the MuteMe
   normal or dim. Identify is always full brightness. The ACT and LINK LEDs are wired to the W5500 and
   can't be dimmed.
 - **Box address:** DHCP or static, chosen on the page; static is used whether or not DHCP is there.
@@ -141,12 +141,12 @@ tested on the PC.
   Satellite app does, so it shows in Companion's Surfaces > Discover list, and Setup there sets its
   Companion address (pick the IP: a PC's name may not resolve from the box). The page's Find button lists
   the Companions announcing on the network. Both use the new and the pre-5.2 service names.
-- **STATUS light:** white starting, red no cable, amber waiting for an address, blue on the network,
+- **Status light:** white starting, red no cable, amber waiting for an address, blue on the network,
   green when Companion has the surface (so not without a MuteMe), flashing red a part failed. Red, green, blue at power-up is a lamp test.
 
 ### Stages
 
-1. [x] Board, Ethernet with DHCP, STATUS light, and a web page showing the status and the log.
+1. [x] Board, Ethernet with DHCP, status light, and a web page showing the status and the log.
 2. [x] MuteMe over USB: touch and LED. The port is now a USB host, so there are no COM-port logs.
 3. [x] Companion: surface, press, colour, identify, reconnect. Its address is set on the web page.
 4. [x] Box address (DHCP or static), the fallback without DHCP and the network reset. Static and the

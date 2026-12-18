@@ -75,7 +75,12 @@ void CompanionLink::connect(uint32_t nowMs) {
 		setsockopt(socket_, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
 		fcntl(socket_, F_SETFL, fcntl(socket_, F_GETFL, 0) | O_NONBLOCK);
 		state_ = State::Connecting;
-		if (!quiet_) ESP_LOGI(kTag, "Connecting to %s", host_.c_str());
+		char ip[INET_ADDRSTRLEN] = {};
+		inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in *>(found->ai_addr)->sin_addr, ip, sizeof ip);
+		if (!quiet_) {
+			if (host_ == ip) ESP_LOGI(kTag, "Connecting to %s", ip);
+			else ESP_LOGI(kTag, "Connecting to %s (%s)", host_.c_str(), ip);
+		}
 		if (::connect(socket_, found->ai_addr, found->ai_addrlen) != 0 && errno != EINPROGRESS) {
 			close(strerror(errno), nowMs);
 		}

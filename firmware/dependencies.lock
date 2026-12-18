@@ -9,6 +9,16 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 3.1.1
+  espressif/mdns:
+    component_hash: 29c9a54a0ac5bc47ef6bc6fad0e25562e93e4daba858a9742b7a8e3c3077503f
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.16.1
   espressif/usb:
     component_hash: aea02ec226fdd661ab7fed4e760436e5409773f23a70a42127df97508040a379
     dependencies:
@@ -80,10 +90,11 @@ dependencies:
     version: 6.1.1
 direct_dependencies:
 - espressif/led_strip
+- espressif/mdns
 - espressif/usb
 - espressif/usb_host_hid
 - espressif/w5500
 - idf
-manifest_hash: a26b129c5e345a006ea6470e62ea85bedb3d3823073248ba321226eedced0a7a
+manifest_hash: 84dcb3bd49368fb15ba48cd7074388955752d4bdeb21b9a84ab773d3af2344db
 target: esp32s3
 version: 3.0.0

@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include "duration.h"
+#include "satellite_setup.h"
 #include "address_fallback.h"
 #include "box_config.h"
 #include "hold_to_reset.h"
@@ -427,6 +428,22 @@ static void test_led_when_companion_does_not_have_the_surface() {
 	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(21000));
 }
 
+static void test_setup_from_companion() {
+	// As Companion's Discover list sends it.
+	SetupParse r = parseSetupRequest(R"({"host":"192.168.9.44","port":16622})");
+	TEST_ASSERT_EQUAL_STRING("", r.error.c_str());
+	TEST_ASSERT_EQUAL_STRING("192.168.9.44", r.host.c_str());
+	r = parseSetupRequest("{ \"port\" : 16622 ,\n \"host\" : \" show-pc.local \" }");
+	TEST_ASSERT_EQUAL_STRING("show-pc.local", r.host.c_str());
+	r = parseSetupRequest(R"({"host":"10.0.0.7"})"); // port is optional
+	TEST_ASSERT_EQUAL_STRING("10.0.0.7", r.host.c_str());
+	for (const char *bad : {"", "{}", R"({"host":7})", R"({"host":""})", R"({"host":"a b"})", R"({"host":"x)",
+							R"({"host":"http://x"})", R"({"host":"x","port":16623})", "{\"host\":\"\\u0041\"}"}) {
+		TEST_ASSERT_FALSE_MESSAGE(parseSetupRequest(bad).error.empty(), bad);
+	}
+	TEST_ASSERT_EQUAL_STRING(R"({"host":"10.0.0.7","port":16622,"protocol":"tcp"})", formatSetupConfig("10.0.0.7").c_str());
+}
+
 static void test_durations() {
 	TEST_ASSERT_EQUAL_STRING("0 s", formatDuration(0).c_str());
 	TEST_ASSERT_EQUAL_STRING("59 s", formatDuration(59).c_str());
@@ -685,6 +702,7 @@ int main() {
 	RUN_TEST(test_led_described_for_the_page);
 	RUN_TEST(test_led_dims_all_but_identify);
 	RUN_TEST(test_durations);
+	RUN_TEST(test_setup_from_companion);
 	RUN_TEST(test_reads_the_box_form);
 	RUN_TEST(test_host_names);
 	RUN_TEST(test_cleans_typed_addresses);

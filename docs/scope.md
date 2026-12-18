@@ -137,6 +137,10 @@ tested on the PC.
 - **Updates:** over the web page. New firmware that restarts before getting a network address is replaced by
   the previous one. Like the rest of the page there is no password, so anyone on the network can do it.
 - **Restart:** a button on the page.
+- **Bonjour:** the page is at `http://muteme-<name>.local`. The box announces itself the way the Companion
+  Satellite app does, so it shows in Companion's Surfaces > Discover list, and Setup there sets its
+  Companion address (pick the IP: a PC's name may not resolve from the box). The page's Find button lists
+  the Companions announcing on the network. Both use the new and the pre-5.2 service names.
 - **STATUS light:** white starting, red no cable, amber waiting for an address, blue on the network,
   green when Companion has the surface (so not without a MuteMe), flashing red a part failed. Red, green, blue at power-up is a lamp test.
 
@@ -152,8 +156,9 @@ tested on the PC.
    Tried on the box.
 6. [x] Updates over the network (brought forward, so the MuteMe can stay plugged in during development).
 7. [x] Page: restyled, the status card, Restart and brightness. Tried on the box.
-8. [ ] Bonjour: announce the box so Companion's Discover list can set it up, find Companion, and a
-   `.local` name for the page.
+8. [x] Bonjour: the `.local` name, Companion's Discover list and Setup, and Find on the page. Tried on the
+   box with Companion 5.1.0. Find gets no answer from a Companion on a PC whose Tailscale routes the box's
+   subnet; it works with Tailscale off.
 
 ### MuteMe facts (an Original, 20a0:42da, on the box)
 

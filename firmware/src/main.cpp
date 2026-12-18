@@ -1,4 +1,5 @@
 #include "app.h"
+#include "bonjour.h"
 #include "esp_app_desc.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -53,5 +54,6 @@ extern "C" void app_main(void) {
 			IP_EVENT, IP_EVENT_ETH_GOT_IP, [](void *, esp_event_base_t, int32_t, void *) { update::confirm(); }, nullptr);
 	}
 	check("Ethernet", ethernet::start(settings::network()));
+	check("Bonjour", bonjour::start());
 	check("MuteMe", app::start());
 }

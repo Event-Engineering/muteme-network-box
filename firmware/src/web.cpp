@@ -3,6 +3,7 @@
 #include <string>
 
 #include "app.h"
+#include "bonjour.h"
 #include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -14,6 +15,7 @@
 #include "duration.h"
 #include "log_buffer.h"
 #include "restart.h"
+#include "satellite_setup.h"
 #include "settings.h"
 #include "status_light.h"
 #include "update.h"
@@ -50,6 +52,9 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:9.5rem 1fr;gap:.6rem 1rem;align-items:center}
 .grid label{color:var(--muted);align-self:start;line-height:2.2rem}
 .reply:empty{display:none}
+.found{display:flex;flex-direction:column;gap:.3rem}
+.found button{height:auto;min-height:2.2rem;text-align:left;display:flex;justify-content:space-between;gap:1rem}
+.found .ip{color:var(--muted);font-variant-numeric:tabular-nums}
 .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .end{display:flex;gap:.75rem;align-items:center;margin-left:auto}
 .row input:not([type=file]){flex:1 1 10rem}
@@ -94,7 +99,9 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 </div></section>
 <section id="comp"><h2>Companion</h2>
 <div class="grid"><label for="companion">Address</label><div class="row"><input id="companion" placeholder="192.168.1.50">
-<span class="end"><span id="saved" class="reply"></span><button id="save" class="primary">Save</button></span></div></div></section>
+<span class="end"><span id="saved" class="reply"></span><button id="find" title="Looks for Companions on this network">Find</button>
+<button id="save" class="primary">Save</button></span></div>
+<span></span><div id="found" class="found" hidden></div></div></section>
 <section id="net"><h2>Box address</h2>
 <div class="grid">
 <label for="mode">Address from</label><div class="row" id="moderow"><select id="mode"><option value="dhcp">DHCP</option><option value="static">Static</option></select></div>
@@ -204,6 +211,32 @@ document.getElementById('restart').onclick = () => {
 }
 const companion = document.getElementById('companion'), saved = document.getElementById('saved')
 fetch('/companion').then(r => r.text()).then(t => { companion.value = t })
+const find = document.getElementById('find'), found = document.getElementById('found')
+find.onclick = async () => {
+	find.disabled = true
+	saved.textContent = 'Looking'
+	found.hidden = true
+	let lines = []
+	try {
+		for (let tries = 0; tries < 20; tries++) {
+			lines = (await (await fetch('/companions')).text()).split('\n').filter(Boolean)
+			if (lines[0] === 'done' && tries > 0) break
+			await new Promise(r => setTimeout(r, 500))
+		}
+	} catch {}
+	const results = lines.slice(1).map(l => l.split('\t'))
+	found.replaceChildren(...results.map(([name, ip]) => {
+		const pick = document.createElement('button')
+		pick.innerHTML = '<span></span><span class="ip"></span>'
+		pick.firstChild.textContent = name
+		pick.lastChild.textContent = ip
+		pick.onclick = () => { companion.value = ip; found.hidden = true; saved.textContent = 'Press Save to use it' }
+		return pick
+	}))
+	found.hidden = results.length === 0
+	saved.textContent = results.length ? '' : 'None found'
+	find.disabled = false
+}
 document.getElementById('save').onclick = async () => {
 	try {
 		const reply = await fetch('/companion', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body: companion.value })
@@ -368,6 +401,36 @@ esp_err_t saveCompanion(httpd_req_t *request) {
 	return httpd_resp_sendstr(request, "Saved");
 }
 
+esp_err_t sendCompanions(httpd_req_t *request) {
+	httpd_resp_set_type(request, "text/plain");
+	return httpd_resp_sendstr(request, bonjour::companions().c_str());
+}
+
+// For Companion's Discover list, which sets up satellites the way the Companion Satellite app takes it.
+esp_err_t sendSetup(httpd_req_t *request) {
+	httpd_resp_set_type(request, "application/json");
+	return httpd_resp_sendstr(request, formatSetupConfig(settings::companionHost()).c_str());
+}
+
+esp_err_t saveSetup(httpd_req_t *request) {
+	// Companion can't send our page's header, but sends JSON. A web page on another site can't send JSON here
+	// without the browser asking first, which this server never allows, so this guards it the same way.
+	char type[32] = {};
+	if (httpd_req_get_hdr_value_str(request, "Content-Type", type, sizeof type) != ESP_OK ||
+		std::string(type).rfind("application/json", 0) != 0) {
+		return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Send JSON");
+	}
+	std::string body;
+	if (!readBody(request, body)) return ESP_FAIL;
+	const SetupParse parsed = parseSetupRequest(body);
+	if (!parsed.error.empty()) return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, parsed.error.c_str());
+	if (settings::setCompanionHost(parsed.host) != ESP_OK) {
+		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save");
+	}
+	ESP_LOGI(kTag, "Companion address set by Companion's Discover list");
+	return httpd_resp_sendstr(request, "OK");
+}
+
 esp_err_t add(httpd_handle_t server, const char *path, esp_err_t (*handler)(httpd_req_t *),
 			  httpd_method_t method = HTTP_GET) {
 	httpd_uri_t uri = {};
@@ -389,7 +452,7 @@ esp_err_t start() {
 	httpd_handle_t server = nullptr;
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.stack_size = 8192;
-	config.max_uri_handlers = 16;
+	config.max_uri_handlers = 24;
 	config.lru_purge_enable = true; // so idle browser connections cannot lock others out
 	esp_err_t err = httpd_start(&server, &config);
 	if (err == ESP_OK) err = add(server, "/", sendPage);
@@ -404,6 +467,9 @@ esp_err_t start() {
 	if (err == ESP_OK) err = add(server, "/network", sendNetwork);
 	if (err == ESP_OK) err = add(server, "/network", saveNetwork, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/update", update::handlePost, HTTP_POST);
+	if (err == ESP_OK) err = add(server, "/companions", sendCompanions);
+	if (err == ESP_OK) err = add(server, "/api/config", sendSetup);
+	if (err == ESP_OK) err = add(server, "/api/config", saveSetup, HTTP_POST);
 	return err;
 }
 

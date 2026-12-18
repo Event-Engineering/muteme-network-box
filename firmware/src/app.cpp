@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "board.h"
+#include "bonjour.h"
 #include "companion_link.h"
 #include "driver/gpio.h"
 #include "esp_check.h"
@@ -67,6 +68,7 @@ public:
 				led_.setOfflineLook(box.look, box.colour);
 				led_.setDim(box.muteMe == Brightness::Dim);
 				status_light::setBrightness(box.statusLight);
+				bonjour::update();
 			}
 			if (identifyAsked.exchange(false)) {
 				led_.identifyUntil(nowMs() + kIdentifyMs);

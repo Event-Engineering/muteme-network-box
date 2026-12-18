@@ -191,6 +191,7 @@ tested on the PC.
 | W5500 | MOSI 11, MISO 12, SCLK 13, CS 14, INT 10, RST 9 | Waveshare's wiki |
 | ACT/LINK LEDs | W5500 ACTLED and LINKLED, each through 600R to the LED and on to ground, so lit when the pin is high. The W5500 pulls them low for activity and link, so both read backwards: LINK lit means no link, ACT goes dark with traffic | Schematic; seen on the box |
 | USB-C VBUS | Wired straight to the PoE module's 5 V (header P2, the net POE_5V/USB VCC), with only 22 uF (C2). The rest of the board takes it through a 1N4148 to VSYS | Schematic |
+| RJ45 shell | On its own frame ground (FGND1), joined to the board's ground only through capacitors, about 0.4 uF in all. No DC path. A shielded cable to an earthed switch would hold the box's ground steady for noise | Schematic |
 | RGB LED | GPIO21 | Waveshare's demo |
 
 ## Steps
@@ -208,10 +209,23 @@ tested on the PC.
   and the nub's height need checking on a print.
 - The WS2812 is labelled IO26 on the board, but Waveshare's demo drives it from GPIO21. Confirmed:
   GPIO21 it is.
-- PC USB and PoE together: Waveshare doesn't say whether it's safe. Until that's checked on the
-  schematic, take the PoE module off when flashing.
-- PoE module isolation: not confirmed from Waveshare's spec.
+- PC USB and PoE together: don't. The schematic joins the USB-C port's 5 V straight to the PoE module's 5 V
+  output with nothing between them, so the PC's port and the module would drive the same rail. Take the PoE
+  module off when flashing over USB. (The module being isolated doesn't change this.)
+- PoE module isolation: isolated. Measured on the module's header (pins 1 to 4 are the PoE input, + and - the
+  5 V output): open circuit between each output pin and every input pin, both ways. Waveshare publishes no
+  datasheet for it. So the box's ground floats relative to earth.
 - Missed touches: probably noise on the MuteMe's supply from Ethernet traffic (see MuteMe facts). Try a
   powered USB hub between box and MuteMe; if that cures it, add filtering on the USB 5 V rather than
   relying on keeping traffic low. Easiest: 220 uF low-ESR (10 V or more) across P2, the PoE module's 5 V and
   GND pins, which is the MuteMe's supply directly. USB asks for 120 uF or more on a host port; the board has 22.
+  A capacitor only helps if the cause is ripple. With the module isolated, the other candidate is the box's
+  ground moving relative to the (earthed) person touching the MuteMe, which no capacitor across 5 V fixes.
+  Tell them apart first: tap under heavy traffic with the other hand on the box's ground (the RJ45 or USB-C
+  shell). This has to be done where it misses: in the office, on a different PoE switch, the same traffic
+  (the 16 KB page every 2 s, status every second) gave 100 of 100 taps. So it depends on the installation,
+  most likely the PoE switch or its earthing. It missed on a Ubiquiti US-8-60W (desktop, external 48 V
+  brick, so probably floating) and not on a USW-24-POE (rack, internal supply, earthed case). Theory: an
+  unearthed PoE source lets the box's ground move against the person touching the MuteMe. To confirm on the
+  US-8-60W: hand on the RJ45 shell, then earth the switch's case. If both cure it, the answer is "use an
+  earthed PoE source", not a capacitor.

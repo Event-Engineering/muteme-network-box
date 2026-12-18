@@ -126,10 +126,15 @@ tested on the PC.
   can't be dimmed.
 - **Box address:** DHCP or static, chosen on the page; static is used whether or not DHCP is there.
   Changing it restarts the box. With a static gateway, name lookups go to the gateway. In DHCP mode,
-  with no answer within 30 s of the cable going in, it uses 192.168.0.100/24. On that fallback it looks
-  for DHCP again once a minute for up to 15 s, but only while Companion isn't connected and the page
-  hasn't been used for 2 minutes, as looking drops the fallback address. Two boxes on the fallback
-  would clash, so set those up one at a time.
+  with no answer within 30 s of the cable going in, it gives itself a 169.254.x.x address (checked to
+  be free, so several boxes can do it at once), which takes a few seconds more. It keeps that address
+  while it goes on asking for DHCP every 4 s, and changes to the DHCP address if one comes. A
+  laptop left on DHCP gives itself an address in the same range (Windows takes about a minute), so
+  the box opens at its `.local` name with nothing to set. This is lwIP's own DHCP and AutoIP working
+  together (`CONFIG_LWIP_AUTOIP`). Tried on two boards: 30.7 s from link to address on a cable straight
+  to a PC. One catch on the PC side: if another adapter also has a 169.254.x.x address (an idle
+  Tailscale adapter does), Windows may send the traffic there, and the page times out though the name
+  resolves. Disable that adapter, or give the PC's network port a fixed 169.254.x.x address.
 - **Network reset:** hold the MuteMe for 10 s, starting within 30 s of it appearing after power-up, or
   hold BOOT for 5 s while the box is running. Either sets DHCP, flashes the MuteMe white and restarts; the
   Companion address is kept. The MuteMe hold also presses the Companion button. (BOOT held during
@@ -155,8 +160,8 @@ tested on the PC.
 1. [x] Board, Ethernet with DHCP, status light, and a web page showing the status and the log.
 2. [x] MuteMe over USB: touch and LED. The port is now a USB host, so there are no COM-port logs.
 3. [x] Companion: surface, press, colour, identify, reconnect. Its address is set on the web page.
-4. [x] Box address (DHCP or static), the fallback without DHCP and the network reset. Static and the
-   MuteMe reset are tried on the box. Not yet tried: the fallback (no network without DHCP to hand) and
+4. [x] Box address (DHCP or static), the self-assigned address without DHCP and the network reset. Static
+   and the MuteMe reset are tried on the box. The self-assigned address is tried on a cable straight to a PC. Not yet tried: changing from it to a DHCP address, and
    the BOOT reset (the board is in its case).
 5. [x] The other settings: name, LED when Companion doesn't have the surface, identify button on the page.
    Tried on the box.

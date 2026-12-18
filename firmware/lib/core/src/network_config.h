@@ -13,8 +13,8 @@ struct NetworkConfig {
 	uint32_t gateway = 0;
 };
 
-constexpr uint32_t kFallbackIp = 0xc0a80064;   // 192.168.0.100
-constexpr uint32_t kFallbackMask = 0xffffff00; // /24
+// 169.254.x.x: an address the box gave itself because DHCP didn't answer. Host byte order.
+constexpr bool isSelfAssigned(uint32_t ip) { return (ip & 0xffff0000) == 0xa9fe0000; }
 
 std::optional<uint32_t> parseIpv4(const std::string &text);
 std::string formatIpv4(uint32_t ip);

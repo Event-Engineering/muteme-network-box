@@ -81,7 +81,6 @@ public:
 			handle(touch_.tick(nowMs()));
 			link_.tick(nowMs());
 			connected = link_.connected();
-			ethernet::setCompanionConnected(connected);
 			if (holdReset_.tick(nowMs())) resetNetwork("MuteMe held");
 			if (bootHeld()) resetNetwork("BOOT held");
 			updateLed();

@@ -7,7 +7,6 @@
 #include "duration.h"
 #include "firmware_image.h"
 #include "satellite_setup.h"
-#include "address_fallback.h"
 #include "box_config.h"
 #include "hold_to_reset.h"
 #include "host_name.h"
@@ -551,66 +550,12 @@ static void test_cleans_typed_addresses() {
 
 // ---- Box address ---------------------------------------------------------------------------------
 
-using Fb = AddressFallback;
-
-static void test_fallback_after_30_s_without_dhcp() {
-	Fb fb;
-	TEST_ASSERT_TRUE(fb.tick(100000, false) == Fb::Action::None); // no cable: nothing to do
-	fb.onLinkUp(1000);
-	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs - 1, false) == Fb::Action::None);
-	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
-	TEST_ASSERT_TRUE(fb.onFallback());
-	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs + 1, false) == Fb::Action::None);
-}
-
-static void test_no_fallback_with_dhcp() {
-	Fb fb;
-	fb.onLinkUp(0);
-	fb.onLease();
-	TEST_ASSERT_TRUE(fb.tick(10 * Fb::kWaitMs, false) == Fb::Action::None);
-	// The lease runs out and DHCP keeps trying by itself; give it the same time before falling back.
-	fb.onLeaseLost(500000);
-	TEST_ASSERT_TRUE(fb.tick(500000 + Fb::kWaitMs - 1, false) == Fb::Action::None);
-	TEST_ASSERT_TRUE(fb.tick(500000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
-}
-
-static void test_looks_for_dhcp_again_only_when_idle() {
-	Fb fb;
-	fb.onLinkUp(0);
-	uint32_t now = Fb::kWaitMs;
-	TEST_ASSERT_TRUE(fb.tick(now, false) == Fb::Action::UseFallback);
-
-	// Busy (Companion connected or someone on the page): never drop the address.
-	for (int i = 0; i < 10; i++) TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs, true) == Fb::Action::None);
-	// A full quiet interval after it stops being busy.
-	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs - 1, false) == Fb::Action::None);
-	TEST_ASSERT_TRUE(fb.tick(now += 1, false) == Fb::Action::StartDhcp);
-	TEST_ASSERT_FALSE(fb.onFallback());
-
-	// Nothing answers: back to the fallback, and try again later.
-	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeForMs - 1, false) == Fb::Action::None);
-	TEST_ASSERT_TRUE(fb.tick(now += 1, false) == Fb::Action::UseFallback);
-	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs, false) == Fb::Action::StartDhcp);
-
-	// This time DHCP answers: stay on it.
-	fb.onLease();
-	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeForMs * 10, false) == Fb::Action::None);
-	TEST_ASSERT_FALSE(fb.onFallback());
-}
-
-static void test_cable_pulled_on_fallback_starts_with_dhcp() {
-	Fb fb;
-	fb.onLinkUp(0);
-	fb.tick(Fb::kWaitMs, false);
-	TEST_ASSERT_TRUE(fb.onLinkDown() == Fb::Action::StartDhcp);
-	TEST_ASSERT_TRUE(fb.tick(10 * Fb::kWaitMs, false) == Fb::Action::None); // no link, so no fallback
-	fb.onLinkUp(1000000);
-	TEST_ASSERT_TRUE(fb.tick(1000000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
-
-	Fb leased;
-	leased.onLinkUp(0);
-	leased.onLease();
-	TEST_ASSERT_TRUE(leased.onLinkDown() == Fb::Action::None);
+static void test_knows_a_self_assigned_address() {
+	TEST_ASSERT_TRUE(isSelfAssigned(*parseIpv4("169.254.0.1")));
+	TEST_ASSERT_TRUE(isSelfAssigned(*parseIpv4("169.254.255.254")));
+	for (const char *other : {"169.253.1.1", "169.255.1.1", "192.168.0.100", "10.169.254.1"}) {
+		TEST_ASSERT_FALSE_MESSAGE(isSelfAssigned(*parseIpv4(other)), other);
+	}
 }
 
 static void test_reads_typed_addresses() {
@@ -763,10 +708,7 @@ int main() {
 	RUN_TEST(test_reads_the_box_form);
 	RUN_TEST(test_host_names);
 	RUN_TEST(test_cleans_typed_addresses);
-	RUN_TEST(test_fallback_after_30_s_without_dhcp);
-	RUN_TEST(test_no_fallback_with_dhcp);
-	RUN_TEST(test_looks_for_dhcp_again_only_when_idle);
-	RUN_TEST(test_cable_pulled_on_fallback_starts_with_dhcp);
+	RUN_TEST(test_knows_a_self_assigned_address);
 	RUN_TEST(test_reads_typed_addresses);
 	RUN_TEST(test_reads_the_network_form);
 	RUN_TEST(test_hold_the_muteme_to_reset);

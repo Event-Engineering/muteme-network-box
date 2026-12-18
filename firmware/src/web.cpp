@@ -116,7 +116,7 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 <label for="gateway" class="fixed">Gateway</label><div class="row fixed" id="gatewayrow"><input id="gateway" placeholder="optional">
 <span class="end" id="applyend"><span id="applied" class="reply"></span><button id="apply" class="primary">Save and restart</button></span></div>
 </div>
-<p class="note">Fallback to 192.168.0.100/24 after 30 s, retrying DHCP each minute when idle.
+<p class="note">Self-assigns a 169.254.x.x address after 30 s without DHCP, and keeps asking.
 Reset to DHCP: hold the MuteMe 10 s after power-up, or BOOT 5 s.</p></section>
 <section id="fw"><h2>Update firmware</h2>
 <div class="row"><input type="file" id="file" accept=".bin"><span class="end"><span id="result" class="reply"></span><button id="send">Update</button></span></div></section></div>
@@ -318,7 +318,6 @@ esp_err_t sendPage(httpd_req_t *request) {
 
 // Lines of "key<tab>value"; the page lays them out.
 esp_err_t sendStatus(httpd_req_t *request) {
-	ethernet::notePageUse(); // the open page asks every second
 	const ethernet::Details net = ethernet::details();
 	std::string text;
 	const auto add = [&](const char *key, const std::string &value) {
@@ -429,7 +428,7 @@ esp_err_t saveNetwork(httpd_req_t *request) {
 		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save");
 	}
 	const std::string reply = parsed.config->dhcp
-								  ? "Saved, restarting. Find the box at its new DHCP address, or 192.168.0.100 if none."
+								  ? "Saved, restarting. Find the box at its new DHCP address, or by name if none."
 								  : "Saved, restarting at http://" + formatIpv4(parsed.config->ip) + "/";
 	httpd_resp_sendstr(request, reply.c_str());
 	restart::soon(restart::Why::Settings);

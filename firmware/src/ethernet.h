@@ -1,4 +1,4 @@
-// W5500 Ethernet: DHCP with a fallback address, or a static address. Drives the status light as the
+// W5500 Ethernet: DHCP (self-assigned if nothing answers), or a static address. Drives the status light as the
 // link and address come and go.
 #pragma once
 
@@ -18,9 +18,5 @@ struct Details {
 	std::string address, how, mask, gateway, hostName, mac, link;
 };
 Details details();
-
-// While Companion is connected or the page is in use, the fallback address is not dropped to look for DHCP.
-void setCompanionConnected(bool connected);
-void notePageUse();
 
 } // namespace ethernet

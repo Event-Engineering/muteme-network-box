@@ -11,6 +11,12 @@ CONFIG_ETH_USE_SPI_ETHERNET=y
 
 CONFIG_LWIP_LOCAL_HOSTNAME="muteme-box"
 
+# With no answer from DHCP the box gives itself a 169.254.x.x address and keeps asking. ESP-IDF asks
+# at 0, 0.5, 1.5, 3.5 and 7.5 s, then every 4 s. Eight unanswered asks is 23.5 s, and checking the
+# address is free takes about 6 s more, so the address comes about 30 s after the cable goes in.
+CONFIG_LWIP_AUTOIP=y
+CONFIG_LWIP_AUTOIP_TRIES=8
+
 # After an update over the network, go back to the previous firmware unless the new one confirms it works.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 

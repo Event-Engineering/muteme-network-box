@@ -122,12 +122,14 @@ esp_err_t start() {
 	usb_host_config_t host = {};
 	host.intr_flags = ESP_INTR_FLAG_LEVEL1;
 	ESP_RETURN_ON_ERROR(usb_host_install(&host), kTag, "USB host");
-	ESP_RETURN_ON_FALSE(xTaskCreate(runHost, "usb_host", 4096, nullptr, 6, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag,
+	// Above the web server (5), so a busy page can't stop the MuteMe being polled: it keeps only its latest
+	// report, so a short tap can come and go between two polls.
+	ESP_RETURN_ON_FALSE(xTaskCreate(runHost, "usb_host", 4096, nullptr, 11, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag,
 						"task");
 
 	hid_host_driver_config_t hid = {};
 	hid.create_background_task = true;
-	hid.task_priority = 5;
+	hid.task_priority = 10;
 	hid.stack_size = 4096;
 	hid.core_id = tskNO_AFFINITY;
 	hid.callback = onDriver;

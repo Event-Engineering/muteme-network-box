@@ -1,5 +1,7 @@
 #include "web.h"
 
+#include <cstdint>
+#include <cstdlib>
 #include <string>
 
 #include "app.h"
@@ -169,14 +171,20 @@ async function refreshStatus() {
 	}
 	setTimeout(refreshStatus, 1000) // often enough to watch the button
 }
+let logFrom = null // the box's position after what is shown; null fetches everything kept
 async function refreshLog() {
 	try {
-		const text = await (await fetch('/log', { signal: AbortSignal.timeout(3000) })).text()
-		if (text !== log.textContent) {
+		const reply = await (await fetch(logFrom === null ? '/log' : `/log?from=${logFrom}`, { signal: AbortSignal.timeout(3000) })).text()
+		const newline = reply.indexOf('\n'), next = Number(reply.slice(0, newline)), text = reply.slice(newline + 1)
+		// A position that went backwards means the box restarted: start again.
+		const restarted = logFrom !== null && next < logFrom
+		if (text || restarted) {
 			const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 5
-			log.textContent = text
+			log.textContent = (restarted ? '' : log.textContent + text).slice(-32768)
+			if (restarted) logFrom = null
 			if (atEnd) log.scrollTop = log.scrollHeight
 		}
+		if (!restarted) logFrom = next
 	} catch {}
 	setTimeout(refreshLog, 2000)
 }
@@ -306,10 +314,22 @@ esp_err_t sendStatus(httpd_req_t *request) {
 	return httpd_resp_send(request, text.data(), text.size());
 }
 
+// Only what is new since ?from=, so the open page sends a few hundred bytes every 2 s rather than 16 KB. Network
+// traffic seems to upset the MuteMe's touch sensing (see docs/scope.md). The first line is the next ?from=.
 esp_err_t sendLog(httpd_req_t *request) {
-	const std::string text = log_buffer::read();
+	size_t from = SIZE_MAX;
+	char query[32] = {}, value[16] = {};
+	if (httpd_req_get_url_query_str(request, query, sizeof query) == ESP_OK &&
+		httpd_query_key_value(query, "from", value, sizeof value) == ESP_OK) {
+		from = strtoul(value, nullptr, 10);
+	}
+	size_t next = 0;
+	const std::string text = log_buffer::read(from, next);
+	const std::string head = std::to_string(next) + "\n";
 	httpd_resp_set_type(request, "text/plain");
-	return httpd_resp_send(request, text.data(), text.size());
+	httpd_resp_send_chunk(request, head.data(), head.size());
+	if (!text.empty()) httpd_resp_send_chunk(request, text.data(), text.size());
+	return httpd_resp_send_chunk(request, nullptr, 0);
 }
 
 esp_err_t sendCompanion(httpd_req_t *request) {

@@ -237,7 +237,7 @@ esp_err_t start() {
 	boot.pull_up_en = GPIO_PULLUP_ENABLE;
 	ESP_RETURN_ON_ERROR(gpio_config(&boot), kTag, "BOOT button");
 	ESP_RETURN_ON_ERROR(muteme_usb::start(), kTag, "USB");
-	ESP_RETURN_ON_FALSE(xTaskCreate(run, "app", 8192, nullptr, 4, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag, "task");
+	ESP_RETURN_ON_FALSE(xTaskCreate(run, "app", 8192, nullptr, 9, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag, "task");
 	return ESP_OK;
 }
 

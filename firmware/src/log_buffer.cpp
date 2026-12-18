@@ -42,14 +42,16 @@ void start() {
 	if (mutex) console = esp_log_set_vprintf(capture);
 }
 
-std::string read() {
+std::string read(size_t from, size_t &next) {
 	std::string text;
+	next = from;
 	if (!mutex) return text;
-	const size_t capacity = kSize;
-	text.reserve(capacity);
 	xSemaphoreTake(mutex, portMAX_DELAY);
-	const size_t length = std::min(written, capacity);
-	for (size_t i = written - length; i < written; i++) text += buffer[i % kSize];
+	const size_t oldest = written - std::min(written, kSize);
+	if (from > written || from < oldest) from = oldest;
+	text.reserve(written - from);
+	for (size_t i = from; i < written; i++) text += buffer[i % kSize];
+	next = written;
 	xSemaphoreGive(mutex);
 	return text;
 }

@@ -167,6 +167,14 @@ tested on the PC.
 - From a cold start it showed up after about 6 s, following a failed first attempt at 0.6 s; after a
   restart that keeps it powered, 0.4 s. Possibly its own bootloader waiting. So the network reset's
   "shortly after power-up" has to count from when the MuteMe appears, not from power-up.
+- Touch reports: start of touch (0x04, or straight to held), then held (0x01) alternating with idle (0x00)
+  about every 40 ms, then released (0x02). Nothing at all while untouched.
+- Missed touches: with the page open and fetching the whole 16 KB log every 2 s, about 1 tap in 17 never
+  produced a single report from the MuteMe. The same MuteMe on a PC caught 50 of 50. Raising the USB and app
+  tasks above the web server didn't help; sending the page only new log lines did (no misses in 50). So
+  likely noise on the MuteMe's 5 V or ground from Ethernet traffic bursts upsetting its touch sensing,
+  not the firmware. The PoE module also sings (audible whine from its switching supply), which fits a
+  supply whose load swings with traffic. Not proven: a powered USB hub between box and MuteMe would settle it.
 
 ### Board facts
 
@@ -176,6 +184,7 @@ tested on the PC.
 | USB-C | The S3's own USB; shows up as a COM port for flashing and logs | Read from the board |
 | W5500 | MOSI 11, MISO 12, SCLK 13, CS 14, INT 10, RST 9 | Waveshare's wiki |
 | ACT/LINK LEDs | W5500 ACTLED and LINKLED, each through 600R to the LED and on to ground, so lit when the pin is high. The W5500 pulls them low for activity and link, so both read backwards: LINK lit means no link, ACT goes dark with traffic | Schematic; seen on the box |
+| USB-C VBUS | Wired straight to the PoE module's 5 V (header P2, the net POE_5V/USB VCC), with only 22 uF (C2). The rest of the board takes it through a 1N4148 to VSYS | Schematic |
 | RGB LED | GPIO21 | Waveshare's demo |
 
 ## Steps
@@ -196,3 +205,7 @@ tested on the PC.
 - PC USB and PoE together: Waveshare doesn't say whether it's safe. Until that's checked on the
   schematic, take the PoE module off when flashing.
 - PoE module isolation: not confirmed from Waveshare's spec.
+- Missed touches: probably noise on the MuteMe's supply from Ethernet traffic (see MuteMe facts). Try a
+  powered USB hub between box and MuteMe; if that cures it, add filtering on the USB 5 V rather than
+  relying on keeping traffic low. Easiest: 220 uF low-ESR (10 V or more) across P2, the PoE module's 5 V and
+  GND pins, which is the MuteMe's supply directly. USB asks for 120 uF or more on a host port; the board has 22.

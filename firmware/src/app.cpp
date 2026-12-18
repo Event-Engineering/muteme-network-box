@@ -74,8 +74,10 @@ public:
 				led_.identifyUntil(nowMs() + kIdentifyMs);
 				status_light::identify(kIdentifyMs);
 			}
+			// Everything that is waiting, so that after a stall the release timeout isn't judged part-way
+			// through a backlog of old reports.
 			muteme_usb::Event event;
-			if (muteme_usb::next(event, kLoopMs)) handle(event);
+			for (uint32_t wait = kLoopMs; muteme_usb::next(event, wait); wait = 0) handle(event);
 			handle(touch_.tick(nowMs()));
 			link_.tick(nowMs());
 			connected = link_.connected();

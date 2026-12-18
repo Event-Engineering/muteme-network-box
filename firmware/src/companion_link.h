@@ -1,11 +1,14 @@
 // The TCP connection to Companion: connects, reconnects and carries a satellite::Session's data.
-// Never blocks, except while looking up a host name. Use it from one task.
+// Never blocks: a host name is looked up on a task of its own. Use it from one task.
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "satellite_session.h"
+
+struct CompanionLookup;
 
 class CompanionLink {
 public:
@@ -21,9 +24,11 @@ public:
 	unsigned connects() const { return connects_; }
 
 private:
-	enum class State { Idle, Connecting, Connected };
+	enum class State { Idle, Resolving, Connecting, Connected };
 
 	void connect(uint32_t nowMs);
+	void checkResolving(uint32_t nowMs);
+	void open(uint32_t address, uint32_t nowMs); // IPv4, in network order
 	void checkConnecting(uint32_t nowMs);
 	void receive(uint32_t nowMs);
 	void close(const char *reason, uint32_t nowMs);
@@ -37,5 +42,6 @@ private:
 	std::string name_;
 	uint32_t sinceMs_ = 0; // when the current state began
 	std::string problem_;
+	std::shared_ptr<CompanionLookup> lookup_; // shared with the task doing it, which may outlive our interest
 	unsigned connects_ = 0;
 };

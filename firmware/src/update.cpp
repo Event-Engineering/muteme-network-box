@@ -8,6 +8,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "restart.h"
 #include "web.h"
 
 namespace update {
@@ -68,7 +69,7 @@ esp_err_t handlePost(httpd_req_t *request) {
 	ESP_LOGI(kTag, "Update installed, restarting");
 	httpd_resp_sendstr(request, "Installed, restarting\n");
 	vTaskDelay(pdMS_TO_TICKS(500));
-	esp_restart();
+	restart::now(restart::Why::Update);
 }
 
 void confirm() {

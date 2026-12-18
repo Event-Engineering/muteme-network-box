@@ -90,6 +90,14 @@ tested on the PC.
   name, so boxes can be told apart; changing it reconnects to Companion at once. It is also the network
   host name (`muteme-<name>`), from the next restart.
 - **Settings:** a web page on the box, for all of the above and the Companion address.
+- **Status:** the page shows the network (address and how it was got, mask, gateway, host name, MAC, link
+  speed) and Companion and the MuteMe (why Companion isn't connected, how long it has been, reconnects,
+  the MuteMe's model, the button live, the LED's colour), plus uptime, firmware and why the box last
+  started: power on, crash, watchdog, brownout, or a restart it made itself (update, address change,
+  network reset, the page's Restart button).
+- **Brightness:** for a dark room, the STATUS light can be normal, dim (a quarter) or off, and the MuteMe
+  normal or dim. Identify is always full brightness. The ACT and LINK LEDs are wired to the W5500 and
+  can't be dimmed.
 - **Box address:** DHCP or static, chosen on the page; static is used whether or not DHCP is there.
   Changing it restarts the box. With a static gateway, name lookups go to the gateway. In DHCP mode,
   with no answer within 30 s of the cable going in, it uses 192.168.0.100/24. On that fallback it looks
@@ -102,6 +110,7 @@ tested on the PC.
   power-up puts the chip in download mode instead.)
 - **Updates:** over the web page. New firmware that restarts before getting a network address is replaced by
   the previous one. Like the rest of the page there is no password, so anyone on the network can do it.
+- **Restart:** a button on the page.
 - **STATUS light:** white starting, red no cable, amber waiting for an address, blue on the network,
   green when Companion has the surface (so not without a MuteMe), flashing red a part failed. Red, green, blue at power-up is a lamp test.
 
@@ -116,10 +125,14 @@ tested on the PC.
 5. [x] The other settings: name, LED when Companion doesn't have the surface, identify button on the page.
    Tried on the box.
 6. [x] Updates over the network (brought forward, so the MuteMe can stay plugged in during development).
+7. [x] Page: restyled, the status card, Restart and brightness. Tried on the box.
+8. [ ] Bonjour: announce the box so Companion's Discover list can set it up, find Companion, and a
+   `.local` name for the page.
 
 ### MuteMe facts (an Original, 20a0:42da, on the box)
 
 - LED: a SET_REPORT control request, output report, ID 0, one byte. The plugin's leading 0x00 is the ID.
+  Bits 0 to 2 are red, green and blue; 0x10 dims it (not used by the plugin, seen working).
 - From a cold start it showed up after about 6 s, following a failed first attempt at 0.6 s; after a
   restart that keeps it powered, 0.4 s. Possibly its own bootloader waiting. So the network reset's
   "shortly after power-up" has to count from when the MuteMe appears, not from power-up.
@@ -131,6 +144,7 @@ tested on the PC.
 | Chip | ESP32-S3 rev 0.2, 16 MB quad flash, 8 MB PSRAM (unused) | Read from the board |
 | USB-C | The S3's own USB; shows up as a COM port for flashing and logs | Read from the board |
 | W5500 | MOSI 11, MISO 12, SCLK 13, CS 14, INT 10, RST 9 | Waveshare's wiki |
+| ACT/LINK LEDs | W5500 ACTLED and LINKLED, each through 600R to the LED and on to ground, so lit when the pin is high. The W5500 pulls them low for activity and link, so both read backwards: LINK lit means no link, ACT goes dark with traffic | Schematic; seen on the box |
 | RGB LED | GPIO21 | Waveshare's demo |
 
 ## Steps

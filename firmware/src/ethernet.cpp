@@ -34,6 +34,9 @@ std::atomic<uint32_t> ipAddress{0};
 std::atomic<bool> companionConnected{false};
 std::atomic<uint32_t> lastPageUseMs{0};
 std::atomic<bool> pageUsed{false};
+std::atomic<bool> linkUp{false};
+std::atomic<bool> link100{false};
+std::atomic<bool> fullDuplex{false};
 
 esp_netif_t *netif = nullptr;
 NetworkConfig wantedNet;
@@ -93,18 +96,29 @@ void tick(void *) {
 	act(fallback.tick(now, busy));
 }
 
-void onEthEvent(void *, esp_event_base_t, int32_t id, void *) {
+void onEthEvent(void *, esp_event_base_t, int32_t id, void *data) {
 	switch (id) {
-	case ETHERNET_EVENT_CONNECTED:
-		ESP_LOGI(kTag, "Link up, waiting for an address");
+	case ETHERNET_EVENT_CONNECTED: {
+		const esp_eth_handle_t eth = *static_cast<esp_eth_handle_t *>(data);
+		eth_speed_t speed = ETH_SPEED_10M;
+		eth_duplex_t duplex = ETH_DUPLEX_HALF;
+		esp_eth_ioctl(eth, ETH_CMD_G_SPEED, &speed);
+		esp_eth_ioctl(eth, ETH_CMD_G_DUPLEX_MODE, &duplex);
+		link100 = speed == ETH_SPEED_100M;
+		fullDuplex = duplex == ETH_DUPLEX_FULL;
+		linkUp = true;
+		ESP_LOGI(kTag, "Link up (%s Mbit/s, %s duplex), waiting for an address", link100 ? "100" : "10",
+				 fullDuplex ? "full" : "half");
 		status_light::show(status_light::Status::NoAddress);
 		if (wantedNet.dhcp) {
 			const std::lock_guard lock(fallbackMutex);
 			fallback.onLinkUp(nowMs());
 		}
 		break;
+	}
 	case ETHERNET_EVENT_DISCONNECTED:
 		ESP_LOGW(kTag, "Link down");
+		linkUp = false;
 		ipAddress = 0;
 		status_light::show(status_light::Status::NoLink);
 		if (wantedNet.dhcp) {
@@ -210,12 +224,35 @@ esp_err_t start(const NetworkConfig &wanted) {
 	return esp_eth_start(eth);
 }
 
-std::string describe() {
-	const std::string ip = address();
-	if (ip.empty()) return "no address yet";
-	if (!wantedNet.dhcp) return ip + " (static)";
-	const std::lock_guard lock(fallbackMutex);
-	return ip + (fallback.onFallback() ? " (fallback: no answer from DHCP)" : " (DHCP)");
+Details details() {
+	Details d;
+	d.link = !linkUp ? "no link" : std::string(link100 ? "100" : "10") + " Mbit/s, " + (fullDuplex ? "full" : "half") + " duplex";
+	uint8_t mac[6] = {};
+	esp_read_mac(mac, ESP_MAC_ETH);
+	char text[18];
+	snprintf(text, sizeof text, MACSTR, MAC2STR(mac));
+	d.mac = text;
+	if (!netif) return d;
+	const char *host = nullptr;
+	if (esp_netif_get_hostname(netif, &host) == ESP_OK && host) d.hostName = host;
+	d.address = address();
+	if (d.address.empty()) return d;
+	esp_netif_ip_info_t info = {};
+	if (esp_netif_get_ip_info(netif, &info) == ESP_OK) {
+		snprintf(text, sizeof text, IPSTR, IP2STR(&info.netmask));
+		d.mask = text;
+		if (info.gw.addr) {
+			snprintf(text, sizeof text, IPSTR, IP2STR(&info.gw));
+			d.gateway = text;
+		}
+	}
+	if (!wantedNet.dhcp) {
+		d.how = "static";
+	} else {
+		const std::lock_guard lock(fallbackMutex);
+		d.how = fallback.onFallback() ? "fallback: no answer from DHCP" : "DHCP";
+	}
+	return d;
 }
 
 void setCompanionConnected(bool connected) { companionConnected = connected; }

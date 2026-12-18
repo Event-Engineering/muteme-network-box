@@ -20,6 +20,8 @@ constexpr char kGatewayKey[] = "gateway";
 constexpr char kNameKey[] = "name";
 constexpr char kLookKey[] = "offline_look";
 constexpr char kColourKey[] = "offline_led";
+constexpr char kStatusLightKey[] = "status_light";
+constexpr char kMuteMeLightKey[] = "muteme_light";
 
 std::mutex mutex;
 std::string companion;
@@ -51,6 +53,14 @@ void load() {
 		if (nvs_get_str(nvs, kLookKey, text, &length) == ESP_OK) boxConfig.look = lookFromName(text).value_or(OfflineLook::Off);
 		uint8_t colour = 0;
 		if (nvs_get_u8(nvs, kColourKey, &colour) == ESP_OK && colour >= 1 && colour <= 7) boxConfig.colour = colour;
+		length = sizeof text;
+		if (nvs_get_str(nvs, kStatusLightKey, text, &length) == ESP_OK) {
+			boxConfig.statusLight = brightnessFromName(text).value_or(Brightness::Normal);
+		}
+		length = sizeof text;
+		if (nvs_get_str(nvs, kMuteMeLightKey, text, &length) == ESP_OK && brightnessFromName(text) == Brightness::Dim) {
+			boxConfig.muteMe = Brightness::Dim;
+		}
 
 		uint8_t dhcp = 1;
 		NetworkConfig stored;
@@ -63,6 +73,8 @@ void load() {
 	}
 	ESP_LOGI(kTag, "Name: %s, LED when Companion does not have it: %s %s", displayName(boxConfig).c_str(),
 			 lookName(boxConfig.look), colourName(boxConfig.colour));
+	ESP_LOGI(kTag, "Brightness: STATUS light %s, MuteMe %s", brightnessName(boxConfig.statusLight),
+			 brightnessName(boxConfig.muteMe));
 	ESP_LOGI(kTag, "Companion address: %s", companion.empty() ? "not set" : companion.c_str());
 	logNetwork("Box address", net);
 }
@@ -99,11 +111,14 @@ esp_err_t setBox(const BoxConfig &config) {
 	err = nvs_set_str(nvs, kNameKey, config.name.c_str());
 	if (err == ESP_OK) err = nvs_set_str(nvs, kLookKey, lookName(config.look));
 	if (err == ESP_OK) err = nvs_set_u8(nvs, kColourKey, config.colour);
+	if (err == ESP_OK) err = nvs_set_str(nvs, kStatusLightKey, brightnessName(config.statusLight));
+	if (err == ESP_OK) err = nvs_set_str(nvs, kMuteMeLightKey, brightnessName(config.muteMe));
 	if (err == ESP_OK) err = nvs_commit(nvs);
 	nvs_close(nvs);
 	if (err != ESP_OK) return err;
-	ESP_LOGI(kTag, "Name set to %s, LED when Companion does not have it: %s %s", displayName(config).c_str(),
-			 lookName(config.look), colourName(config.colour));
+	ESP_LOGI(kTag, "Name set to %s, LED when Companion does not have it: %s %s, brightness %s and %s",
+			 displayName(config).c_str(), lookName(config.look), colourName(config.colour),
+			 brightnessName(config.statusLight), brightnessName(config.muteMe));
 	const std::lock_guard lock(mutex);
 	boxConfig = config;
 	changes++;

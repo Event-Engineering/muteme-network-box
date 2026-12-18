@@ -1,5 +1,6 @@
 #include "status_light.h"
 
+#include <algorithm>
 #include <atomic>
 
 #include "board.h"
@@ -21,11 +22,29 @@ constexpr uint32_t kIdentifyFlashMs = 250;
 std::atomic<Status> wanted{Status::Starting};
 std::atomic<bool> faulty{false};
 std::atomic<int64_t> identifyUntilUs{0};
+std::atomic<Brightness> brightness{Brightness::Normal};
 led_strip_handle_t strip;
 
-void set(uint8_t r, uint8_t g, uint8_t b) {
+void setFull(uint8_t r, uint8_t g, uint8_t b) {
 	led_strip_set_pixel(strip, 0, r, g, b);
 	led_strip_refresh(strip);
+}
+
+// A quarter, but never so low that a colour loses a channel.
+uint8_t dimmed(uint8_t level) { return level == 0 ? 0 : std::max(1, level / 4); }
+
+void set(uint8_t r, uint8_t g, uint8_t b) {
+	switch (brightness.load()) {
+	case Brightness::Off:
+		setFull(0, 0, 0);
+		break;
+	case Brightness::Dim:
+		setFull(dimmed(r), dimmed(g), dimmed(b));
+		break;
+	default:
+		setFull(r, g, b);
+		break;
+	}
 }
 
 void run(void *) {
@@ -41,7 +60,7 @@ void run(void *) {
 		const bool flash = nowUs / 1000 / kIdentifyFlashMs % 2 == 0;
 		if (nowUs < identifyUntilUs) {
 			const uint8_t white = flash ? 60 : 0;
-			set(white, white, white);
+			setFull(white, white, white);
 			vTaskDelay(pdMS_TO_TICKS(kRefreshMs));
 			continue;
 		}
@@ -87,6 +106,8 @@ esp_err_t start() {
 }
 
 void identify(uint32_t forMs) { identifyUntilUs = esp_timer_get_time() + int64_t(forMs) * 1000; }
+
+void setBrightness(Brightness wantedBrightness) { brightness = wantedBrightness; }
 
 void show(Status status) {
 	if (status == Status::Fault) faulty = true;

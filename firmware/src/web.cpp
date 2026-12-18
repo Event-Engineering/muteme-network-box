@@ -5,12 +5,15 @@
 #include "app.h"
 #include "esp_app_desc.h"
 #include "esp_http_server.h"
+#include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "ethernet.h"
 #include "host_name.h"
 #include "network_config.h"
+#include "duration.h"
 #include "log_buffer.h"
+#include "restart.h"
 #include "settings.h"
 #include "status_light.h"
 #include "update.h"
@@ -19,50 +22,163 @@ namespace web {
 
 namespace {
 
+constexpr char kTag[] = "web";
+
 constexpr char kPage[] = R"(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>MuteMe box</title>
-<style>body{font:16px system-ui;margin:2rem auto;max-width:50rem;padding:0 1rem}
-pre{background:#111;color:#ddd;padding:1rem;overflow:auto;max-height:60vh;font-size:13px}#status{white-space:pre-line}</style>
-<h1 id="name">MuteMe box</h1><p id="status">Loading</p><p><button id="identify">Identify</button>
-<small>Flashes the MuteMe and the STATUS light for 10 s.</small></p>
-<h2>This box</h2>
-<p><label>Name <input id="boxname" maxlength="32" placeholder="MuteMe box"></label></p>
-<p><label>When Companion doesn't have it, the MuteMe is <select id="look"><option value="off">off</option>
-<option value="steady">steady</option><option value="flash">flashing</option></select></label>
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f6;--card:#fff;--text:#1f2328;--muted:#6b7280;--line:#d6d9de;--field:#fff;--accent:#2563eb;--accent-text:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--card:#1f2228;--text:#e6e8eb;--muted:#9aa1ab;--line:#353a42;--field:#16181c;--accent:#3b82f6}}
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text)}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1rem 3rem}
+header{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+h1{font-size:1.6rem;margin:0;flex:1}
+h2{font-size:1rem;margin:0 0 .9rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.1rem 1.2rem;margin-bottom:1rem}
+.pill{display:inline-flex;align-items:center;gap:.45rem;font-weight:600}
+.dot{width:.7rem;height:.7rem;border-radius:50%;background:var(--muted)}
+.ok .dot{background:#16a34a}.online .dot{background:#2563eb}.waiting .dot{background:#d97706}.bad .dot{background:#dc2626}
+h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 .6rem;font-weight:600}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:1rem 2rem}
+dl{display:grid;grid-template-columns:7.5rem 1fr;gap:.3rem .8rem;margin:0}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.swatch{display:inline-block;width:.75rem;height:.75rem;border-radius:50%;margin-right:.4rem;vertical-align:-.05rem;border:1px solid var(--line)}
+.pressed{font-weight:600;color:#16a34a}
+#footer{margin:1rem 0 0;padding-top:.8rem;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:9.5rem 1fr;gap:.6rem 1rem;align-items:center}
+.grid label{color:var(--muted);align-self:start;line-height:2.2rem}
+.reply:empty{display:none}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.end{display:flex;gap:.75rem;align-items:center;margin-left:auto}
+.row input:not([type=file]){flex:1 1 10rem}
+#look,#colour,#statuslight,#mutemelight{flex:1 1 0;min-width:0}
+input,select,button{font:inherit;color:inherit;height:2.2rem;border-radius:6px;border:1px solid var(--line);background:var(--field);padding:0 .6rem}
+input:not([type=file]){width:100%;min-width:0}
+input[type=file]{border:0;padding:0;height:auto;background:none}
+button{background:var(--card);cursor:pointer;padding:0 1rem}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:rgba(0,0,0,.25)}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+.note{color:var(--muted);font-size:.87rem;margin:.9rem 0 0}
+.reply{color:var(--muted);font-size:.9rem}
+pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;overflow:auto;height:22rem;font-size:12.5px;line-height:1.4}
+@media (min-width:62rem){main{max-width:68rem}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;grid-template-areas:'box net' 'comp fw'}.cols section{display:flex;flex-direction:column}#box{grid-area:box}#comp{grid-area:comp}#net{grid-area:net}#fw{grid-area:fw}}
+@media (max-width:40rem){.facts{grid-template-columns:1fr}}
+@media (max-width:30rem){.grid{grid-template-columns:1fr;gap:.25rem}.grid label{margin-top:.4rem;line-height:1.45}}
+</style>
+<main>
+<header><div style="flex:1"><h1 id="name">MuteMe box</h1>
+<div id="pill" class="pill"><span class="dot"></span><span id="state">Loading</span></div></div>
+<div class="row"><button id="identify" title="Flashes the MuteMe and the STATUS light for 10 s">Identify</button>
+<button id="restart" title="Restarts the box; the MuteMe drops out of Companion for a few seconds">Restart</button></div></header>
+<section><div class="facts">
+<div><h3>Network</h3><dl id="network"></dl></div>
+<div><h3>Companion and MuteMe</h3><dl id="surface"></dl></div>
+</div><p id="footer" class="note"></p></section>
+<div class="cols">
+<section id="box"><h2>This box</h2>
+<div class="grid">
+<label for="boxname">Name</label><input id="boxname" maxlength="32" placeholder="MuteMe box">
+<label for="look">Without Companion</label><div class="row"><select id="look"><option value="off">Off</option>
+<option value="steady">Steady</option><option value="flash">Flashing</option></select>
 <select id="colour"><option>red</option><option>green</option><option>yellow</option><option>blue</option>
-<option>purple</option><option>cyan</option><option>white</option></select></p>
-<p><button id="savebox">Save</button> <span id="boxsaved"></span></p><h2>Companion</h2><p><label>Address <input id="companion" placeholder="192.168.1.50"></label>
-<button id="save">Save</button> <span id="saved"></span></p>
-<h2>Box address</h2>
-<p><label>Address from <select id="mode"><option value="dhcp">DHCP</option><option value="static">Static</option></select></label></p>
-<p id="fixed"><label>Address <input id="ip" placeholder="192.168.0.100"></label>
-<label>Mask <input id="mask" placeholder="255.255.255.0"></label>
-<label>Gateway <input id="gateway" placeholder="optional"></label></p>
-<p><button id="apply">Save and restart</button> <span id="applied"></span></p>
-<p><small>With DHCP and no answer for 30 s, the box uses 192.168.0.100. To reset to DHCP, hold the MuteMe
-for 10 s within 30 s of it lighting up after power-up, or hold BOOT for 5 s.</small></p>
-<h2>Log</h2><pre id="log"></pre>
-<h2>Update firmware</h2><p><input type="file" id="file" accept=".bin"> <button id="send">Update</button> <span id="result"></span></p>
+<option>purple</option><option>cyan</option><option>white</option></select></div>
+<label for="statuslight">STATUS light</label><div class="row"><select id="statuslight"><option value="normal">Normal</option>
+<option value="dim">Dim</option><option value="off">Off</option></select></div>
+<label for="mutemelight">MuteMe light</label><div class="row"><select id="mutemelight"><option value="normal">Normal</option>
+<option value="dim">Dim</option></select>
+<span class="end"><span id="boxsaved" class="reply"></span><button id="savebox" class="primary">Save</button></span></div>
+</div></section>
+<section id="comp"><h2>Companion</h2>
+<div class="grid"><label for="companion">Address</label><div class="row"><input id="companion" placeholder="192.168.1.50">
+<span class="end"><span id="saved" class="reply"></span><button id="save" class="primary">Save</button></span></div></div></section>
+<section id="net"><h2>Box address</h2>
+<div class="grid">
+<label for="mode">Address from</label><div class="row" id="moderow"><select id="mode"><option value="dhcp">DHCP</option><option value="static">Static</option></select></div>
+<label for="ip" class="fixed">Address</label><input id="ip" class="fixed" placeholder="192.168.0.100">
+<label for="mask" class="fixed">Mask</label><input id="mask" class="fixed" placeholder="255.255.255.0">
+<label for="gateway" class="fixed">Gateway</label><div class="row fixed" id="gatewayrow"><input id="gateway" placeholder="optional">
+<span class="end" id="applyend"><span id="applied" class="reply"></span><button id="apply" class="primary">Save and restart</button></span></div>
+</div>
+<p class="note">Fallback to 192.168.0.100/24 after 30 s, retrying DHCP each minute when idle.
+Reset to DHCP: hold the MuteMe 10 s after power-up, or BOOT 5 s.</p></section>
+<section id="fw"><h2>Update firmware</h2>
+<div class="row"><input type="file" id="file" accept=".bin"><span class="end"><span id="result" class="reply"></span><button id="send">Update</button></span></div></section></div>
+<section><h2>Log</h2><pre id="log"></pre></section>
+
+</main>
 <script>
-const status = document.getElementById('status'), log = document.getElementById('log')
-async function refresh() {
+const log = document.getElementById('log'), pill = document.getElementById('pill'), state = document.getElementById('state')
+const kinds = { 'Connected to Companion': 'ok', 'On the network': 'online', 'Waiting for an address': 'waiting', 'Starting': 'waiting' }
+const swatches = { red: '#ef4444', green: '#22c55e', yellow: '#eab308', blue: '#3b82f6', purple: '#a855f7', cyan: '#06b6d4', white: '#fff' }
+const columns = {
+	network: [['address', 'Address'], ['mask', 'Mask'], ['gateway', 'Gateway'], ['host', 'Host name'], ['mac', 'MAC'], ['link', 'Link']],
+	surface: [['companion', 'Companion'], ['connectedFor', 'Connected for'], ['reconnects', 'Reconnects'], ['muteme', 'MuteMe'],
+		['button', 'Button'], ['led', 'LED']],
+}
+function fill(id, facts) {
+	const list = document.getElementById(id)
+	list.replaceChildren()
+	for (const [key, label] of columns[id]) {
+		if (!(key in facts)) continue
+		const term = document.createElement('dt'), value = document.createElement('dd')
+		term.textContent = label
+		value.textContent = facts[key]
+		if (key === 'led') {
+			const colour = swatches[facts.led.split(/[ ,]/)[0]]
+			if (colour) {
+				const dot = document.createElement('span')
+				dot.className = 'swatch'
+				dot.style.background = colour
+				value.prepend(dot)
+			}
+		}
+		if (key === 'button' && facts.button === 'pressed') value.className = 'pressed'
+		list.append(term, value)
+	}
+}
+function showStatus(text) {
+	const facts = {}
+	for (const line of text.split('\n')) {
+		const tab = line.indexOf('\t')
+		if (tab > 0) facts[line.slice(0, tab)] = line.slice(tab + 1)
+	}
+	state.textContent = facts.state || 'Unknown'
+	pill.className = 'pill ' + (kinds[facts.state] || 'bad')
+	fill('network', facts)
+	fill('surface', facts)
+	document.getElementById('footer').textContent =
+		`Up ${facts.uptime}. Firmware ${facts.firmware}. Last started by: ${facts.started}.`
+}
+async function refreshStatus() {
 	try {
-		const opts = { signal: AbortSignal.timeout(3000) }
-		status.textContent = await (await fetch('/status', opts)).text()
-		const text = await (await fetch('/log', opts)).text()
+		showStatus(await (await fetch('/status', { signal: AbortSignal.timeout(3000) })).text())
+	} catch {
+		state.textContent = 'No reply from the box'
+		pill.className = 'pill bad'
+	}
+	setTimeout(refreshStatus, 1000) // often enough to watch the button
+}
+async function refreshLog() {
+	try {
+		const text = await (await fetch('/log', { signal: AbortSignal.timeout(3000) })).text()
 		if (text !== log.textContent) {
 			const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 5
 			log.textContent = text
 			if (atEnd) log.scrollTop = log.scrollHeight
 		}
-	} catch { status.textContent = 'No reply from the box' }
-	setTimeout(refresh, 2000)
+	} catch {}
+	setTimeout(refreshLog, 2000)
 }
-refresh()
+refreshStatus()
+refreshLog()
 const file = document.getElementById('file'), send = document.getElementById('send'), result = document.getElementById('result')
 const post = (path, body) => fetch(path, { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body })
 const boxname = document.getElementById('boxname'), look = document.getElementById('look'), colour = document.getElementById('colour')
+const statuslight = document.getElementById('statuslight'), mutemelight = document.getElementById('mutemelight')
 const boxsaved = document.getElementById('boxsaved'), heading = document.getElementById('name')
 const showName = () => { heading.textContent = document.title = boxname.value || 'MuteMe box'; colour.hidden = look.value === 'off' }
 look.onchange = showName
@@ -71,16 +187,21 @@ fetch('/box').then(r => r.text()).then(t => {
 	boxname.value = lines[0]
 	look.value = lines[1]
 	colour.value = lines[2]
+	statuslight.value = lines[3] || 'normal'
+	mutemelight.value = lines[4] || 'normal'
 	showName()
 })
 document.getElementById('savebox').onclick = async () => {
 	try {
-		const reply = await post('/box', [boxname.value, look.value, colour.value].join('\n'))
+		const reply = await post('/box', [boxname.value, look.value, colour.value, statuslight.value, mutemelight.value].join('\n'))
 		boxsaved.textContent = await reply.text()
 		if (reply.ok) showName()
 	} catch { boxsaved.textContent = 'Failed: no reply from the box' }
 }
 document.getElementById('identify').onclick = () => post('/identify', '').catch(() => {})
+document.getElementById('restart').onclick = () => {
+	if (confirm('Restart the box? The MuteMe drops out of Companion for a few seconds.')) post('/restart', '').catch(() => {})
+}
 const companion = document.getElementById('companion'), saved = document.getElementById('saved')
 fetch('/companion').then(r => r.text()).then(t => { companion.value = t })
 document.getElementById('save').onclick = async () => {
@@ -89,9 +210,14 @@ document.getElementById('save').onclick = async () => {
 		saved.textContent = await reply.text()
 	} catch { saved.textContent = 'Failed: no reply from the box' }
 }
-const mode = document.getElementById('mode'), fixed = document.getElementById('fixed'), applied = document.getElementById('applied')
+const mode = document.getElementById('mode'), fixed = document.querySelectorAll('.fixed'), applied = document.getElementById('applied')
 const fields = ['ip', 'mask', 'gateway'].map(id => document.getElementById(id))
-const showFixed = () => { fixed.hidden = mode.value !== 'static' }
+const applyEnd = document.getElementById('applyend')
+const showFixed = () => {
+	const isStatic = mode.value === 'static'
+	fixed.forEach(e => { e.hidden = !isStatic })
+	document.getElementById(isStatic ? 'gatewayrow' : 'moderow').append(applyEnd) // Save sits on the last row shown
+}
 mode.onchange = showFixed
 fetch('/network').then(r => r.text()).then(t => {
 	const lines = t.split('\n')
@@ -123,13 +249,26 @@ esp_err_t sendPage(httpd_req_t *request) {
 	return httpd_resp_send(request, kPage, sizeof kPage - 1);
 }
 
+// Lines of "key<tab>value"; the page lays them out.
 esp_err_t sendStatus(httpd_req_t *request) {
-	ethernet::notePageUse(); // the open page asks every 2 s
-	const std::string text = std::string(status_light::name(status_light::current())) + ", " + ethernet::describe() +
-							 "\n" + app::status() +
-							 "\nUp " + std::to_string(esp_timer_get_time() / 1000000) + " s, firmware " +
-							 esp_app_get_description()->version + " (" +
-							 std::string(esp_app_get_elf_sha256_str()).substr(0, 8) + ")";
+	ethernet::notePageUse(); // the open page asks every second
+	const ethernet::Details net = ethernet::details();
+	std::string text;
+	const auto add = [&](const char *key, const std::string &value) {
+		if (!value.empty()) text += std::string(key) + "\t" + value + "\n";
+	};
+	add("state", status_light::name(status_light::current()));
+	add("address", net.address.empty() ? "none yet" : net.address + " (" + net.how + ")");
+	add("mask", net.mask);
+	add("gateway", net.gateway);
+	add("host", net.hostName);
+	add("mac", net.mac);
+	add("link", net.link);
+	text += app::status();
+	add("uptime", formatDuration(static_cast<uint32_t>(esp_timer_get_time() / 1000000)));
+	add("firmware", std::string(esp_app_get_description()->version) + " (" +
+						std::string(esp_app_get_elf_sha256_str()).substr(0, 8) + ")");
+	add("started", restart::lastReason());
 	httpd_resp_set_type(request, "text/plain");
 	return httpd_resp_send(request, text.data(), text.size());
 }
@@ -162,14 +301,6 @@ bool readBody(httpd_req_t *request, std::string &body) {
 	return true;
 }
 
-void restartSoon() {
-	esp_timer_create_args_t timer = {};
-	timer.callback = [](void *) { esp_restart(); };
-	timer.name = "restart";
-	esp_timer_handle_t handle;
-	if (esp_timer_create(&timer, &handle) == ESP_OK) esp_timer_start_once(handle, 1000 * 1000);
-}
-
 esp_err_t sendBox(httpd_req_t *request) {
 	httpd_resp_set_type(request, "text/plain");
 	return httpd_resp_sendstr(request, formatBoxForm(settings::box()).c_str());
@@ -193,6 +324,14 @@ esp_err_t startIdentify(httpd_req_t *request) {
 	return httpd_resp_sendstr(request, "Identifying");
 }
 
+esp_err_t startRestart(httpd_req_t *request) {
+	if (!isFromOurPage(request)) return ESP_OK;
+	ESP_LOGI(kTag, "Restart asked for on the page");
+	httpd_resp_sendstr(request, "Restarting");
+	restart::soon(restart::Why::Page);
+	return ESP_OK;
+}
+
 esp_err_t sendNetwork(httpd_req_t *request) {
 	httpd_resp_set_type(request, "text/plain");
 	return httpd_resp_sendstr(request, formatNetworkForm(settings::network()).c_str());
@@ -211,7 +350,7 @@ esp_err_t saveNetwork(httpd_req_t *request) {
 								  ? "Saved, restarting. Find the box at its new DHCP address, or 192.168.0.100 if none."
 								  : "Saved, restarting at http://" + formatIpv4(parsed.config->ip) + "/";
 	httpd_resp_sendstr(request, reply.c_str());
-	restartSoon();
+	restart::soon(restart::Why::Settings);
 	return ESP_OK;
 }
 
@@ -261,6 +400,7 @@ esp_err_t start() {
 	if (err == ESP_OK) err = add(server, "/box", sendBox);
 	if (err == ESP_OK) err = add(server, "/box", saveBox, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/identify", startIdentify, HTTP_POST);
+	if (err == ESP_OK) err = add(server, "/restart", startRestart, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/network", sendNetwork);
 	if (err == ESP_OK) err = add(server, "/network", saveNetwork, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/update", update::handlePost, HTTP_POST);

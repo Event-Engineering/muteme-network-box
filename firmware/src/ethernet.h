@@ -13,8 +13,11 @@ esp_err_t start(const NetworkConfig &config);
 
 // Empty until there is one.
 std::string address();
-// The address and how it was got, for the page.
-std::string describe();
+// For the page's status card. Fields are empty when unknown.
+struct Details {
+	std::string address, how, mask, gateway, hostName, mac, link;
+};
+Details details();
 
 // While Companion is connected or the page is in use, the fallback address is not dropped to look for DHCP.
 void setCompanionConnected(bool connected);

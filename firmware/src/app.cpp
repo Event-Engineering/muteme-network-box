@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <mutex>
 
 #include "board.h"
 #include "companion_link.h"
@@ -15,9 +16,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hold_to_reset.h"
+#include "duration.h"
 #include "led_chooser.h"
 #include "muteme.h"
 #include "muteme_usb.h"
+#include "restart.h"
 #include "satellite_session.h"
 #include "settings.h"
 #include "status_light.h"
@@ -32,11 +35,16 @@ constexpr uint32_t kLedRetryMs = 500;
 constexpr uint32_t kBootHoldMs = 5000;
 constexpr uint32_t kResetFlashMs = 2000;
 constexpr uint32_t kIdentifyMs = 10000;
+constexpr uint32_t kSnapshotMs = 100;
 
 std::atomic<bool> attached{false};
 std::atomic<bool> connected{false};
 std::atomic<bool> registered{false};
 std::atomic<bool> identifyAsked{false};
+
+// What the page shows, written by the app task.
+std::mutex snapshotMutex;
+std::string snapshot;
 
 uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
@@ -57,6 +65,8 @@ public:
 				settingsSeen_ = settings::generation();
 				const BoxConfig box = settings::box();
 				led_.setOfflineLook(box.look, box.colour);
+				led_.setDim(box.muteMe == Brightness::Dim);
+				status_light::setBrightness(box.statusLight);
 			}
 			if (identifyAsked.exchange(false)) {
 				led_.identifyUntil(nowMs() + kIdentifyMs);
@@ -71,6 +81,7 @@ public:
 			if (holdReset_.tick(nowMs())) resetNetwork("MuteMe held");
 			if (bootHeld()) resetNetwork("BOOT held");
 			updateLed();
+			if (nowMs() - snapshotMs_ >= kSnapshotMs) takeSnapshot();
 		}
 	}
 
@@ -137,7 +148,7 @@ private:
 			if (attached) muteme_usb::setLed((t / 100) % 2 ? muteme::kLedOff : muteme::kLedWhite);
 			vTaskDelay(pdMS_TO_TICKS(100));
 		}
-		esp_restart();
+		restart::now(restart::Why::NetworkReset);
 	}
 
 	void updateLed() {
@@ -154,7 +165,45 @@ private:
 		}
 	}
 
+	std::string companionText() const {
+		if (registered) return "connected, surface added";
+		if (link_.connected()) {
+			if (!attached) return "connected, no MuteMe to add";
+			if (!session_.addError().empty()) return "connected, refused: " + session_.addError();
+			return "connected, waiting for it to add the surface";
+		}
+		const std::string host = settings::companionHost();
+		if (host.empty()) return "no address set";
+		if (ethernet::address().empty()) return "waiting for the network";
+		if (link_.problem().empty()) return "connecting to " + host;
+		return "not connected: " + link_.problem();
+	}
+
+	void takeSnapshot() {
+		const uint32_t now = nowMs();
+		snapshotMs_ = now;
+		std::string text = "companion\t" + companionText() + "\n";
+		if (link_.connected()) {
+			text += "connectedFor\t" + formatDuration((now - link_.connectedSinceMs()) / 1000) + "\n";
+		}
+		if (link_.connects() > 1) text += "reconnects\t" + std::to_string(link_.connects() - 1) + "\n";
+		const uint16_t product = muteme_usb::productId();
+		text += std::string("muteme\t") +
+				(!attached							   ? "not found"
+				 : product == muteme::kProductMini	   ? "MuteMe Mini"
+				 : product == muteme::kProductOriginal ? "MuteMe Original"
+													   : "plugged in") +
+				"\n";
+		if (attached) {
+			text += std::string("button\t") + (touch_.pressed() ? "pressed" : "released") + "\n";
+			text += "led\t" + led_.describe(now) + "\n";
+		}
+		const std::lock_guard lock(snapshotMutex);
+		snapshot = std::move(text);
+	}
+
 	static constexpr int kUnknown = -1;
+	uint32_t snapshotMs_ = 0;
 
 	muteme::TouchTracker touch_;
 	HoldToReset holdReset_;
@@ -193,12 +242,8 @@ esp_err_t start() {
 void identify() { identifyAsked = true; }
 
 std::string status() {
-	std::string text = attached ? "MuteMe: plugged in" : "MuteMe: not found";
-	text += "\nCompanion: ";
-	if (registered) text += "connected, surface added";
-	else if (connected) text += attached ? "connected, waiting for it to add the surface" : "connected, no MuteMe to add";
-	else text += settings::companionHost().empty() ? "no address set" : "not connected, trying";
-	return text;
+	const std::lock_guard lock(snapshotMutex);
+	return snapshot;
 }
 
 } // namespace app

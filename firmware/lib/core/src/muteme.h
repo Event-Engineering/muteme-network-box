@@ -25,6 +25,8 @@ constexpr uint8_t kLedRed = 0x01;
 constexpr uint8_t kLedGreen = 0x02;
 constexpr uint8_t kLedBlue = 0x04;
 constexpr uint8_t kLedWhite = kLedRed | kLedGreen | kLedBlue;
+// Added to a colour to dim it. The plugin doesn't use it; seen working on a MuteMe Original.
+constexpr uint8_t kLedDim = 0x10;
 
 // Nearest of the MuteMe's eight colours. A channel is on when it is at least half the brightest one,
 // so the hue survives; near-black is off, which is also what an empty Companion button sends.

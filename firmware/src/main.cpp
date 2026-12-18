@@ -7,6 +7,7 @@
 #include "ethernet.h"
 #include "log_buffer.h"
 #include "nvs_flash.h"
+#include "restart.h"
 #include "settings.h"
 #include "status_light.h"
 #include "update.h"
@@ -26,11 +27,10 @@ void check(const char *part, esp_err_t err) {
 } // namespace
 
 extern "C" void app_main(void) {
+	restart::begin();
 	log_buffer::start();
-	ESP_LOGI(kTag, "MuteMe network box, firmware %s, reset reason %d", esp_app_get_description()->version,
-			 static_cast<int>(esp_reset_reason()));
-
-	check("Status light", status_light::start());
+	ESP_LOGI(kTag, "MuteMe network box, firmware %s, started by: %s", esp_app_get_description()->version,
+			 restart::lastReason().c_str());
 
 	esp_err_t err = nvs_flash_init();
 	if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -40,6 +40,8 @@ extern "C" void app_main(void) {
 	}
 	check("Settings storage", err);
 	settings::load();
+	status_light::setBrightness(settings::box().statusLight);
+	check("Status light", status_light::start()); // after the settings, so a dark box stays dark from the start
 
 	check("Network stack", esp_netif_init());
 	check("Event loop", esp_event_loop_create_default());

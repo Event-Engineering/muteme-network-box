@@ -96,7 +96,13 @@ void Session::handle(const Message &message) {
 
 	if (message.command == "ADD-DEVICE") {
 		// "Already added" means an earlier reply was missed. Other errors are retried by tick().
-		if (message.has("OK") || message.value("MESSAGE") == "Device already added") setRegistered(true);
+		if (message.has("OK") || message.value("MESSAGE") == "Device already added") {
+			addError_.clear();
+			setRegistered(true);
+		} else if (message.has("ERROR")) {
+			addError_ = message.value("MESSAGE");
+			if (addError_.empty()) addError_ = "refused";
+		}
 	} else if (message.command == "KEY-STATE") {
 		// A colour that is missing or unreadable is shown as off, never as the previous colour.
 		events_.colour(parseColour(message.value("COLOR")).value_or(muteme::Rgb{}));

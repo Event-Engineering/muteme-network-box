@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "box_config.h"
 #include "muteme.h"
@@ -22,6 +23,8 @@ public:
 		pageIdentify_ = true;
 		pageUntilMs_ = untilMs;
 	}
+	// Dims everything but identify, which is for finding the box.
+	void setDim(bool dim) { dim_ = dim; }
 	void setOfflineLook(OfflineLook look, uint8_t led) {
 		look_ = look;
 		offlineLed_ = led;
@@ -37,6 +40,28 @@ public:
 	uint8_t at(uint32_t nowMs) {
 		if (pageIdentify_ && static_cast<int32_t>(pageUntilMs_ - nowMs) <= 0) pageIdentify_ = false;
 		if (identify_ || pageIdentify_) return nowMs / kFlashMs % 2 == 0 ? muteme::kLedWhite : muteme::kLedOff;
+		const uint8_t led = chosen(nowMs);
+		return dim_ && led != muteme::kLedOff ? led | muteme::kLedDim : led;
+	}
+
+	// What the LED is doing, for the page, eg "purple" or "red, flashing (no Companion)".
+	std::string describe(uint32_t nowMs) const {
+		const bool pageOn = pageIdentify_ && static_cast<int32_t>(pageUntilMs_ - nowMs) > 0;
+		if (identify_ || pageOn) return "white, flashing (identify)";
+		const std::string dim = dim_ ? ", dimmed" : "";
+		if (connected_) return led_ == muteme::kLedOff ? "off" : colourName(led_) + dim;
+		switch (look_) {
+		case OfflineLook::Steady:
+			return colourName(offlineLed_) + dim + " (no Companion)";
+		case OfflineLook::Flash:
+			return colourName(offlineLed_) + dim + ", flashing (no Companion)";
+		default:
+			return "off (no Companion)";
+		}
+	}
+
+private:
+	uint8_t chosen(uint32_t nowMs) const {
 		if (connected_) return led_;
 		switch (look_) {
 		case OfflineLook::Steady:
@@ -48,7 +73,6 @@ public:
 		}
 	}
 
-private:
 	uint8_t led_ = muteme::kLedOff;
 	bool connected_ = false;
 	bool identify_ = false;
@@ -56,4 +80,5 @@ private:
 	uint32_t pageUntilMs_ = 0;
 	OfflineLook look_ = OfflineLook::Off;
 	uint8_t offlineLed_ = muteme::kLedOff;
+	bool dim_ = false;
 };

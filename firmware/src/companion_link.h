@@ -15,6 +15,10 @@ public:
 	void tick(uint32_t nowMs);
 	void send(const std::string &data);
 	bool connected() const { return state_ == State::Connected; }
+	// For the page: why the last attempt or connection ended, until the next connection.
+	const std::string &problem() const { return problem_; }
+	uint32_t connectedSinceMs() const { return sinceMs_; }
+	unsigned connects() const { return connects_; }
 
 private:
 	enum class State { Idle, Connecting, Connected };
@@ -32,4 +36,6 @@ private:
 	std::string host_;
 	std::string name_;
 	uint32_t sinceMs_ = 0; // when the current state began
+	std::string problem_;
+	unsigned connects_ = 0;
 };

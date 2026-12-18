@@ -20,6 +20,9 @@ esp_err_t start();
 // Wait for the next event. Returns false if there was none in the time.
 bool next(Event &event, uint32_t timeoutMs);
 
+// The MuteMe in use, or 0.
+uint16_t productId();
+
 // The bits are in muteme.h.
 esp_err_t setLed(uint8_t led);
 

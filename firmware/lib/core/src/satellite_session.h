@@ -46,6 +46,8 @@ public:
 	void setProductName(const std::string &name) { productName_ = name; }
 
 	bool registered() const { return registered_; }
+	// Companion's reason for turning the surface down, until it accepts it.
+	const std::string &addError() const { return addError_; }
 
 private:
 	void handle(const Message &message);
@@ -67,6 +69,7 @@ private:
 	uint32_t lastReceivedMs_ = 0;
 	uint32_t lastPingMs_ = 0;
 	uint32_t lastAddMs_ = 0;
+	std::string addError_;
 };
 
 } // namespace satellite

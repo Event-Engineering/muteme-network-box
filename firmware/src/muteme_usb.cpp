@@ -27,6 +27,7 @@ struct Item {
 
 QueueHandle_t queue;
 hid_host_device_handle_t muteMe = nullptr; // only used by the task that calls next()
+uint16_t product = 0;
 
 void post(const Item &item) {
 	// Reports may be dropped if the queue is full; the release timeout covers it. Others must arrive.
@@ -108,6 +109,7 @@ bool open(hid_host_device_handle_t handle) {
 		return false;
 	}
 	muteMe = handle;
+	product = info.PID;
 	return true;
 }
 
@@ -152,6 +154,8 @@ bool next(Event &event, uint32_t timeoutMs) {
 	std::copy_n(item.data, item.length, event.data);
 	return true;
 }
+
+uint16_t productId() { return muteMe ? product : 0; }
 
 esp_err_t setLed(uint8_t led) {
 	if (!muteMe) return ESP_ERR_INVALID_STATE;

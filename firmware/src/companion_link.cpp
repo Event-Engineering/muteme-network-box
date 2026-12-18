@@ -63,6 +63,7 @@ void CompanionLink::connect(uint32_t nowMs) {
 	if (getaddrinfo(host_.c_str(), kPort, &hints, &found) != 0 || !found) {
 		if (!quiet_) ESP_LOGW(kTag, "Could not find %s, will keep trying", host_.c_str());
 		quiet_ = true;
+		problem_ = "could not find " + host_;
 		return;
 	}
 
@@ -103,6 +104,8 @@ void CompanionLink::checkConnecting(uint32_t nowMs) {
 	sinceMs_ = nowMs;
 	sendFailed_ = false;
 	quiet_ = false;
+	problem_.clear();
+	connects_++;
 	session_.onConnected(nowMs);
 }
 
@@ -131,6 +134,7 @@ void CompanionLink::send(const std::string &data) {
 
 void CompanionLink::close(const char *reason, uint32_t nowMs) {
 	if (!quiet_) ESP_LOGW(kTag, "Not connected: %s. Will keep trying", reason);
+	problem_ = reason;
 	quiet_ = state_ == State::Connecting;
 	if (socket_ >= 0) ::close(socket_);
 	socket_ = -1;

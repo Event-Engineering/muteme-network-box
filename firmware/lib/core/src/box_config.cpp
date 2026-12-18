@@ -74,7 +74,7 @@ BoxParse parseBoxForm(const std::string &body) {
 	std::vector<std::string> lines;
 	std::istringstream stream(body);
 	for (std::string line; std::getline(stream, line);) lines.push_back(trim(line));
-	lines.resize(3);
+	lines.resize(5);
 
 	BoxConfig config;
 	config.name = lines[0];
@@ -88,9 +88,34 @@ BoxParse parseBoxForm(const std::string &body) {
 	const auto colour = colourFromName(lines[2]);
 	if (!colour) return {std::nullopt, "Choose one of the MuteMe's colours"};
 	config.colour = *colour;
+	const auto status = brightnessFromName(lines[3].empty() ? "normal" : lines[3]);
+	if (!status) return {std::nullopt, "Choose normal, dim or off for the STATUS light"};
+	config.statusLight = *status;
+	const auto muteMe = brightnessFromName(lines[4].empty() ? "normal" : lines[4]);
+	if (!muteMe || *muteMe == Brightness::Off) return {std::nullopt, "Choose normal or dim for the MuteMe"};
+	config.muteMe = *muteMe;
 	return {config, ""};
 }
 
 std::string formatBoxForm(const BoxConfig &config) {
-	return config.name + "\n" + lookName(config.look) + "\n" + colourName(config.colour) + "\n";
+	return config.name + "\n" + lookName(config.look) + "\n" + colourName(config.colour) + "\n" +
+		   brightnessName(config.statusLight) + "\n" + brightnessName(config.muteMe) + "\n";
+}
+
+const char *brightnessName(Brightness brightness) {
+	switch (brightness) {
+	case Brightness::Dim:
+		return "dim";
+	case Brightness::Off:
+		return "off";
+	default:
+		return "normal";
+	}
+}
+
+std::optional<Brightness> brightnessFromName(const std::string &name) {
+	if (name == "normal") return Brightness::Normal;
+	if (name == "dim") return Brightness::Dim;
+	if (name == "off") return Brightness::Off;
+	return std::nullopt;
 }

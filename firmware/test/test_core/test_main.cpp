@@ -4,6 +4,7 @@
 
 #include <unity.h>
 
+#include "duration.h"
 #include "address_fallback.h"
 #include "box_config.h"
 #include "hold_to_reset.h"
@@ -337,10 +338,12 @@ static void test_retries_registration_until_accepted() {
 	TEST_ASSERT_EQUAL_INT(2, link.count("ADD-DEVICE"));
 	link.receive("ADD-DEVICE ERROR DEVICEID=\"muteme-box:aabbcc\" MESSAGE=\"Invalid something\"");
 	TEST_ASSERT_FALSE(link.session.registered());
+	TEST_ASSERT_EQUAL_STRING("Invalid something", link.session.addError().c_str()); // for the page
 	link.wait(Session::kRegisterRetryMs);
 	TEST_ASSERT_EQUAL_INT(3, link.count("ADD-DEVICE"));
 	link.receive("ADD-DEVICE ERROR DEVICEID=\"muteme-box:aabbcc\" MESSAGE=\"Device already added\"");
 	TEST_ASSERT_TRUE(link.session.registered());
+	TEST_ASSERT_EQUAL_STRING("", link.session.addError().c_str());
 	link.receive("PONG");
 	link.wait(Session::kRegisterRetryMs * 2);
 	TEST_ASSERT_EQUAL_INT(3, link.count("ADD-DEVICE"));
@@ -424,13 +427,66 @@ static void test_led_when_companion_does_not_have_the_surface() {
 	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(21000));
 }
 
+static void test_durations() {
+	TEST_ASSERT_EQUAL_STRING("0 s", formatDuration(0).c_str());
+	TEST_ASSERT_EQUAL_STRING("59 s", formatDuration(59).c_str());
+	TEST_ASSERT_EQUAL_STRING("1 min 0 s", formatDuration(60).c_str());
+	TEST_ASSERT_EQUAL_STRING("59 min 59 s", formatDuration(3599).c_str());
+	TEST_ASSERT_EQUAL_STRING("1 h 0 min", formatDuration(3600).c_str());
+	TEST_ASSERT_EQUAL_STRING("47 h 59 min", formatDuration(48 * 3600 - 1).c_str());
+	TEST_ASSERT_EQUAL_STRING("2 days 0 h", formatDuration(48 * 3600).c_str());
+}
+
+static void test_led_described_for_the_page() {
+	LedChooser led;
+	TEST_ASSERT_EQUAL_STRING("off (no Companion)", led.describe(0).c_str());
+	led.setOfflineLook(OfflineLook::Flash, 5); // purple
+	TEST_ASSERT_EQUAL_STRING("purple, flashing (no Companion)", led.describe(0).c_str());
+	led.setOfflineLook(OfflineLook::Steady, kLedRed);
+	TEST_ASSERT_EQUAL_STRING("red (no Companion)", led.describe(0).c_str());
+	led.setConnected(true);
+	TEST_ASSERT_EQUAL_STRING("off", led.describe(0).c_str());
+	led.setColour({0, 255, 255});
+	TEST_ASSERT_EQUAL_STRING("cyan", led.describe(0).c_str());
+	led.identifyUntil(5000);
+	TEST_ASSERT_EQUAL_STRING("white, flashing (identify)", led.describe(4999).c_str());
+	TEST_ASSERT_EQUAL_STRING("cyan", led.describe(5000).c_str()); // even before at() has noticed
+	led.setDim(true);
+	TEST_ASSERT_EQUAL_STRING("cyan, dimmed", led.describe(5000).c_str());
+}
+
+static void test_led_dims_all_but_identify() {
+	LedChooser led;
+	led.setDim(true);
+	led.setOfflineLook(OfflineLook::Flash, kLedRed);
+	TEST_ASSERT_EQUAL_HEX8(kLedRed | kLedDim, led.at(0));
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(LedChooser::kOfflineFlashMs)); // off stays plain off
+	led.setConnected(true);
+	led.setColour({0, 0, 255});
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue | kLedDim, led.at(0));
+	led.setIdentify(true); // full brightness, to find the box
+	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(0));
+	led.setIdentify(false);
+	led.setDim(false);
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(0));
+}
+
 static void test_reads_the_box_form() {
 	auto r = parseBoxForm("Stage left\r\nflash\r\nblue\r\n");
 	TEST_ASSERT_TRUE(r.config.has_value());
 	TEST_ASSERT_EQUAL_STRING("Stage left", r.config->name.c_str());
 	TEST_ASSERT_TRUE(r.config->look == OfflineLook::Flash);
 	TEST_ASSERT_EQUAL_HEX8(kLedBlue, r.config->colour);
-	TEST_ASSERT_EQUAL_STRING("Stage left\nflash\nblue\n", formatBoxForm(*r.config).c_str());
+	TEST_ASSERT_TRUE(r.config->statusLight == Brightness::Normal); // older forms have no brightness lines
+	TEST_ASSERT_EQUAL_STRING("Stage left\nflash\nblue\nnormal\nnormal\n", formatBoxForm(*r.config).c_str());
+
+	r = parseBoxForm("Dark room\noff\nred\noff\ndim\n");
+	TEST_ASSERT_TRUE(r.config.has_value());
+	TEST_ASSERT_TRUE(r.config->statusLight == Brightness::Off);
+	TEST_ASSERT_TRUE(r.config->muteMe == Brightness::Dim);
+	TEST_ASSERT_EQUAL_STRING("Dark room\noff\nred\noff\ndim\n", formatBoxForm(*r.config).c_str());
+	TEST_ASSERT_FALSE(parseBoxForm("x\noff\nred\nnormal\noff\n").config.has_value()); // the MuteMe can't be off
+	TEST_ASSERT_FALSE(parseBoxForm("x\noff\nred\nbright\n").config.has_value());
 
 	r = parseBoxForm("\noff\nred\n");
 	TEST_ASSERT_TRUE(r.config.has_value());
@@ -457,6 +513,8 @@ static void test_host_names() {
 	TEST_ASSERT_EQUAL_STRING("muteme-stage-left", host("Stage left").c_str());
 	TEST_ASSERT_EQUAL_STRING("muteme-foh-2", host("  FOH #2!! ").c_str());
 	TEST_ASSERT_EQUAL_STRING("muteme-desk", host("MuteMe desk").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-orange", host("MuteMe-Orange").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-orange", host("muteme orange").c_str());
 	TEST_ASSERT_EQUAL_STRING("muteme-box", host("!!!").c_str());
 	const std::string longest = host("a very long name for one small box");
 	TEST_ASSERT_TRUE(longest.size() <= 32);
@@ -624,6 +682,9 @@ int main() {
 	RUN_TEST(test_reconnects_cleanly_while_held);
 	RUN_TEST(test_led_follows_companion_and_identify);
 	RUN_TEST(test_led_when_companion_does_not_have_the_surface);
+	RUN_TEST(test_led_described_for_the_page);
+	RUN_TEST(test_led_dims_all_but_identify);
+	RUN_TEST(test_durations);
 	RUN_TEST(test_reads_the_box_form);
 	RUN_TEST(test_host_names);
 	RUN_TEST(test_cleans_typed_addresses);

@@ -1,6 +1,7 @@
 // The board's RGB LED, which shows through the case as STATUS.
 #pragma once
 
+#include "box_config.h"
 #include "esp_err.h"
 
 namespace status_light {
@@ -20,8 +21,11 @@ esp_err_t start();
 // Safe from any task. A fault stays showing until restart.
 void show(Status status);
 
-// Flash white for a while, to find the box.
+// Flash white for a while, to find the box. Always at full brightness.
 void identify(uint32_t forMs);
+
+// Normal, dim or off. Safe from any task.
+void setBrightness(Brightness brightness);
 
 const char *name(Status status);
 Status current();

@@ -60,3 +60,7 @@ The logic tests run on the PC, without a board:
 ```powershell
 pio test -d firmware -e native
 ```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

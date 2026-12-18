@@ -39,6 +39,12 @@ foreach ($v in $variants) {
     $genus = [int][regex]::Match($log, 'Genus:\s+(-?\d+)').Groups[1].Value
     if ($null -ne $v.holes -and $genus -ne $v.holes) { throw "Unexpected hole count in ${name}: $genus, expected $($v.holes)" }
     Write-Host "OK: $name ($genus holes) -> $stl"
+
+    # 3MF too: it keeps the mesh's shared vertices, so a slicer doesn't have to weld the STL's
+    # loose triangles back together (which can turn float noise into "non-manifold edges")
+    $3mf = [IO.Path]::ChangeExtension($stl, '.3mf')
+    $log = & $openscad -o $3mf -D "part=""$($v.part)""" -D "ears=$($v.ears)" -D "face_labels=$($v.labels ?? 'true')" -D "btn_flex=$($v.flex ?? 'true')" $src 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Write-Host $log; throw "3MF export failed: $name" }
 }
 
 # Clash check: the halves, the PCB and its parts, assembled, must not overlap anywhere. With the

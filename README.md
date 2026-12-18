@@ -22,6 +22,10 @@ To render both STLs into `out/` and run the checks (warnings, hole counts, overl
 
 Print in PETG: the back half flange-down, the front half face-down.
 
+Each part is written as both STL and 3MF. Prefer the 3MF: it keeps the mesh's shared vertices, so the
+slicer doesn't have to weld loose STL triangles back together, which can show up as non-manifold
+edges.
+
 The face artwork can be printed as a two-colour inlay: load `muteme-box-front.stl` and
 `muteme-box-inlay.stl` together as one object with two parts, and give the inlay the second colour.
 They share coordinates, so they line up. Use `muteme-box-front-plain.stl` for quick test prints.

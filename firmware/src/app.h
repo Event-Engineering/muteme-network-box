@@ -11,5 +11,7 @@ esp_err_t start();
 
 // For the web page. Safe from any task.
 std::string status();
+// Flash the MuteMe and the STATUS light for a while.
+void identify();
 
 } // namespace app

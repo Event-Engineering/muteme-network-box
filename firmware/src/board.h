@@ -14,4 +14,7 @@ constexpr gpio_num_t kEthReset = GPIO_NUM_9;
 
 constexpr gpio_num_t kStatusLed = GPIO_NUM_21;
 
+// Low while pressed. Held during power-up it starts the chip's download mode instead.
+constexpr gpio_num_t kBootButton = GPIO_NUM_0;
+
 } // namespace board

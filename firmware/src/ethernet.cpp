@@ -1,6 +1,9 @@
 #include "ethernet.h"
 
 #include <atomic>
+#include <mutex>
+
+#include "address_fallback.h"
 
 #include "board.h"
 #include "driver/spi_master.h"
@@ -12,6 +15,9 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
+#include "settings.h"
+#include "lwip/inet.h"
 #include "status_light.h"
 
 namespace ethernet {
@@ -22,18 +28,89 @@ constexpr char kTag[] = "ethernet";
 constexpr spi_host_device_t kSpiHost = SPI2_HOST;
 constexpr int kSpiClockHz = 20 * 1000 * 1000;
 
+constexpr uint32_t kTickMs = 1000;
+
 std::atomic<uint32_t> ipAddress{0};
+std::atomic<bool> companionConnected{false};
+std::atomic<uint32_t> lastPageUseMs{0};
+std::atomic<bool> pageUsed{false};
+
+esp_netif_t *netif = nullptr;
+NetworkConfig wantedNet;
+
+// DHCP mode only. Used from the event task and the timer task.
+std::mutex fallbackMutex;
+AddressFallback fallback;
+
+uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+
+esp_netif_ip_info_t ipInfo(uint32_t ip, uint32_t mask, uint32_t gateway) {
+	esp_netif_ip_info_t info = {};
+	info.ip.addr = htonl(ip);
+	info.netmask.addr = htonl(mask);
+	info.gw.addr = htonl(gateway);
+	return info;
+}
+
+void useStatic(uint32_t ip, uint32_t mask, uint32_t gateway) {
+	esp_netif_dhcpc_stop(netif);
+	const esp_netif_ip_info_t info = ipInfo(ip, mask, gateway);
+	esp_err_t err = esp_netif_set_ip_info(netif, &info);
+	if (err == ESP_OK && gateway) {
+		// Most small networks answer name lookups at the gateway.
+		esp_netif_dns_info_t dns = {};
+		dns.ip.type = ESP_IPADDR_TYPE_V4;
+		dns.ip.u_addr.ip4.addr = htonl(gateway);
+		err = esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+	}
+	if (err != ESP_OK) ESP_LOGE(kTag, "Could not set the address: %s", esp_err_to_name(err));
+}
+
+// Call with fallbackMutex held.
+void act(AddressFallback::Action action) {
+	switch (action) {
+	case AddressFallback::Action::UseFallback:
+		ESP_LOGW(kTag, "No answer from DHCP, using %s", formatIpv4(kFallbackIp).c_str());
+		useStatic(kFallbackIp, kFallbackMask, 0);
+		break;
+	case AddressFallback::Action::StartDhcp: {
+		ESP_LOGI(kTag, "Looking for DHCP");
+		ipAddress = 0;
+		const esp_err_t err = esp_netif_dhcpc_start(netif);
+		if (err != ESP_OK) ESP_LOGE(kTag, "Could not start DHCP: %s", esp_err_to_name(err));
+		if (status_light::current() == status_light::Status::Online) status_light::show(status_light::Status::NoAddress);
+		break;
+	}
+	case AddressFallback::Action::None:
+		break;
+	}
+}
+
+void tick(void *) {
+	const uint32_t now = nowMs();
+	const bool busy = companionConnected || (pageUsed && now - lastPageUseMs < AddressFallback::kPageQuietMs);
+	const std::lock_guard lock(fallbackMutex);
+	act(fallback.tick(now, busy));
+}
 
 void onEthEvent(void *, esp_event_base_t, int32_t id, void *) {
 	switch (id) {
 	case ETHERNET_EVENT_CONNECTED:
 		ESP_LOGI(kTag, "Link up, waiting for an address");
 		status_light::show(status_light::Status::NoAddress);
+		if (wantedNet.dhcp) {
+			const std::lock_guard lock(fallbackMutex);
+			fallback.onLinkUp(nowMs());
+		}
 		break;
 	case ETHERNET_EVENT_DISCONNECTED:
 		ESP_LOGW(kTag, "Link down");
 		ipAddress = 0;
 		status_light::show(status_light::Status::NoLink);
+		if (wantedNet.dhcp) {
+			const std::lock_guard lock(fallbackMutex);
+			act(fallback.onLinkDown());
+		}
 		break;
 	default:
 		break;
@@ -47,16 +124,27 @@ void onIpEvent(void *, esp_event_base_t, int32_t id, void *data) {
 				 IP2STR(&ip.gw));
 		ipAddress = ip.ip.addr;
 		status_light::show(status_light::Status::Online);
+		esp_netif_dhcp_status_t dhcp = ESP_NETIF_DHCP_STOPPED;
+		esp_netif_dhcpc_get_status(netif, &dhcp);
+		if (wantedNet.dhcp && dhcp == ESP_NETIF_DHCP_STARTED) {
+			const std::lock_guard lock(fallbackMutex);
+			fallback.onLease();
+		}
 	} else if (id == IP_EVENT_ETH_LOST_IP) {
 		ESP_LOGW(kTag, "Lost the address");
 		ipAddress = 0;
 		status_light::show(status_light::Status::NoAddress);
+		if (wantedNet.dhcp) {
+			const std::lock_guard lock(fallbackMutex);
+			fallback.onLeaseLost(nowMs());
+		}
 	}
 }
 
 } // namespace
 
-esp_err_t start() {
+esp_err_t start(const NetworkConfig &wanted) {
+	wantedNet = wanted;
 	ESP_RETURN_ON_ERROR(esp_event_handler_register(ETH_EVENT, ESP_EVENT_ANY_ID, onEthEvent, nullptr), kTag, "events");
 	ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, onIpEvent, nullptr), kTag, "events");
 
@@ -100,11 +188,41 @@ esp_err_t start() {
 	ESP_LOGI(kTag, "W5500 found, MAC " MACSTR, MAC2STR(address));
 
 	esp_netif_config_t netifConfig = ESP_NETIF_DEFAULT_ETH();
-	esp_netif_t *netif = esp_netif_new(&netifConfig);
+	netif = esp_netif_new(&netifConfig);
+	const std::string hostname = hostName(settings::box());
+	esp_netif_set_hostname(netif, hostname.c_str());
+	ESP_LOGI(kTag, "Host name %s", hostname.c_str());
 	ESP_RETURN_ON_ERROR(esp_netif_attach(netif, esp_eth_new_netif_glue(eth)), kTag, "network interface");
+
+	if (wantedNet.dhcp) {
+		esp_timer_create_args_t timer = {};
+		timer.callback = tick;
+		timer.name = "address";
+		esp_timer_handle_t handle;
+		ESP_RETURN_ON_ERROR(esp_timer_create(&timer, &handle), kTag, "timer");
+		ESP_RETURN_ON_ERROR(esp_timer_start_periodic(handle, kTickMs * 1000), kTag, "timer");
+	} else {
+		ESP_LOGI(kTag, "Static address %s", formatIpv4(wantedNet.ip).c_str());
+		useStatic(wantedNet.ip, wantedNet.mask, wantedNet.gateway);
+	}
 
 	status_light::show(status_light::Status::NoLink);
 	return esp_eth_start(eth);
+}
+
+std::string describe() {
+	const std::string ip = address();
+	if (ip.empty()) return "no address yet";
+	if (!wantedNet.dhcp) return ip + " (static)";
+	const std::lock_guard lock(fallbackMutex);
+	return ip + (fallback.onFallback() ? " (fallback: no answer from DHCP)" : " (DHCP)");
+}
+
+void setCompanionConnected(bool connected) { companionConnected = connected; }
+
+void notePageUse() {
+	lastPageUseMs = nowMs();
+	pageUsed = true;
 }
 
 std::string address() {

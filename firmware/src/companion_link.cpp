@@ -20,9 +20,13 @@ constexpr uint32_t kConnectTimeoutMs = 4000;
 
 void CompanionLink::tick(uint32_t nowMs) {
 	const std::string host = settings::companionHost();
-	if (host != host_) {
-		if (state_ != State::Idle) close("the address was changed", nowMs);
+	const std::string name = displayName(settings::box());
+	if (host != host_ || name != name_) {
+		// Reconnecting is how Companion learns a new name: it drops the surface and adds it again.
+		if (state_ != State::Idle) close(host != host_ ? "the address was changed" : "the name was changed", nowMs);
 		host_ = host;
+		name_ = name;
+		session_.setProductName(name);
 		quiet_ = false;
 		sinceMs_ = nowMs - kRetryMs; // try straight away
 	}

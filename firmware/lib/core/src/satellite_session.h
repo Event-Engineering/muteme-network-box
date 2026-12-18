@@ -42,6 +42,8 @@ public:
 	// The surface exists in Companion only while a MuteMe is plugged in.
 	void setPresent(bool present, uint32_t nowMs);
 	void setPressed(bool pressed);
+	// Used from the next registration.
+	void setProductName(const std::string &name) { productName_ = name; }
 
 	bool registered() const { return registered_; }
 
@@ -53,7 +55,7 @@ private:
 	std::string deviceParam() const;
 
 	const std::string deviceId_;
-	const std::string productName_;
+	std::string productName_;
 	const SessionEvents events_;
 	LineBuffer lines_{kMaxLineLength};
 

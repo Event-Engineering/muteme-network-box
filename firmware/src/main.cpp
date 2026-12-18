@@ -50,6 +50,6 @@ extern "C" void app_main(void) {
 		esp_event_handler_register(
 			IP_EVENT, IP_EVENT_ETH_GOT_IP, [](void *, esp_event_base_t, int32_t, void *) { update::confirm(); }, nullptr);
 	}
-	check("Ethernet", ethernet::start());
+	check("Ethernet", ethernet::start(settings::network()));
 	check("MuteMe", app::start());
 }

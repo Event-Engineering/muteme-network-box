@@ -20,6 +20,9 @@ esp_err_t start();
 // Safe from any task. A fault stays showing until restart.
 void show(Status status);
 
+// Flash white for a while, to find the box.
+void identify(uint32_t forMs);
+
 const char *name(Status status);
 Status current();
 

@@ -4,7 +4,11 @@
 
 #include <unity.h>
 
+#include "address_fallback.h"
+#include "box_config.h"
+#include "hold_to_reset.h"
 #include "host_name.h"
+#include "network_config.h"
 #include "led_chooser.h"
 #include "muteme.h"
 #include "satellite_codec.h"
@@ -372,25 +376,91 @@ static void test_reconnects_cleanly_while_held() {
 
 // ---- LED and settings ---------------------------------------------------------------------------
 
-static void test_led_shows_colour_identify_and_nothing_when_disconnected() {
+static void test_led_follows_companion_and_identify() {
 	LedChooser led;
 	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(0));
+	led.setConnected(true);
 	led.setColour({255, 0, 0});
 	TEST_ASSERT_EQUAL_HEX8(kLedRed, led.at(0));
 
-	led.setIdentify(true, 1000);
+	led.setIdentify(true);
 	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(1000));
 	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(1250));
-	led.setIdentify(true, 1300); // sent again: the flash carries on
-	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(1500));
 	led.setColour({0, 0, 255}); // kept for afterwards
 	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(1500));
-	led.setIdentify(false, 1600);
+	led.setIdentify(false);
 	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(1600));
 
-	led.setIdentify(true, 2000);
-	led.onDisconnected();
-	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(2000));
+	// The page's button flashes for a while, then stops by itself.
+	led.identifyUntil(12000);
+	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(2000));
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(11750));
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(12000));
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(12000 + LedChooser::kFlashMs * 2));
+}
+
+static void test_led_when_companion_does_not_have_the_surface() {
+	LedChooser led;
+	led.setConnected(true);
+	led.setColour({0, 255, 0});
+	led.setIdentify(true);
+	led.setConnected(false); // colour and identify are Companion's, so they go
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(1000));
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(1250));
+
+	led.setOfflineLook(OfflineLook::Steady, kLedRed);
+	TEST_ASSERT_EQUAL_HEX8(kLedRed, led.at(0));
+	TEST_ASSERT_EQUAL_HEX8(kLedRed, led.at(1500));
+
+	led.setOfflineLook(OfflineLook::Flash, kLedBlue);
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(0));
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(LedChooser::kOfflineFlashMs));
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, led.at(LedChooser::kOfflineFlashMs * 2));
+
+	led.identifyUntil(20000); // still works, to find the box
+	TEST_ASSERT_EQUAL_HEX8(kLedWhite, led.at(10000));
+
+	led.setConnected(true); // back: Companion's colour, never the offline look
+	TEST_ASSERT_EQUAL_HEX8(kLedOff, led.at(21000));
+}
+
+static void test_reads_the_box_form() {
+	auto r = parseBoxForm("Stage left\r\nflash\r\nblue\r\n");
+	TEST_ASSERT_TRUE(r.config.has_value());
+	TEST_ASSERT_EQUAL_STRING("Stage left", r.config->name.c_str());
+	TEST_ASSERT_TRUE(r.config->look == OfflineLook::Flash);
+	TEST_ASSERT_EQUAL_HEX8(kLedBlue, r.config->colour);
+	TEST_ASSERT_EQUAL_STRING("Stage left\nflash\nblue\n", formatBoxForm(*r.config).c_str());
+
+	r = parseBoxForm("\noff\nred\n");
+	TEST_ASSERT_TRUE(r.config.has_value());
+	TEST_ASSERT_EQUAL_STRING("MuteMe box", displayName(*r.config).c_str());
+
+	const char *bad[] = {"x\nsometimes\nred\n", "x\noff\norange\n", "tab\there\noff\nred\n",
+						 "\xc3\xa9t\xc3\xa9\noff\nred\n", "123456789012345678901234567890123\noff\nred\n"};
+	for (const char *body : bad) {
+		r = parseBoxForm(body);
+		TEST_ASSERT_FALSE_MESSAGE(r.config.has_value(), body);
+		TEST_ASSERT_FALSE(r.error.empty());
+	}
+	for (int led = 1; led <= 7; led++) TEST_ASSERT_EQUAL_HEX8(led, *colourFromName(colourName(led)));
+}
+
+static void test_host_names() {
+	BoxConfig config;
+	const auto host = [&](const char *name) {
+		config.name = name;
+		return hostName(config);
+	};
+	TEST_ASSERT_EQUAL_STRING("muteme-box", host("").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-box", host("MuteMe box").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-stage-left", host("Stage left").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-foh-2", host("  FOH #2!! ").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-desk", host("MuteMe desk").c_str());
+	TEST_ASSERT_EQUAL_STRING("muteme-box", host("!!!").c_str());
+	const std::string longest = host("a very long name for one small box");
+	TEST_ASSERT_TRUE(longest.size() <= 32);
+	TEST_ASSERT_NOT_EQUAL('-', longest.back());
 }
 
 static void test_cleans_typed_addresses() {
@@ -401,6 +471,133 @@ static void test_cleans_typed_addresses() {
 		TEST_ASSERT_FALSE_MESSAGE(cleanHost(bad).has_value(), bad.c_str());
 	}
 	TEST_ASSERT_FALSE(cleanHost(std::string(64, 'a')).has_value());
+}
+
+// ---- Box address ---------------------------------------------------------------------------------
+
+using Fb = AddressFallback;
+
+static void test_fallback_after_30_s_without_dhcp() {
+	Fb fb;
+	TEST_ASSERT_TRUE(fb.tick(100000, false) == Fb::Action::None); // no cable: nothing to do
+	fb.onLinkUp(1000);
+	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs - 1, false) == Fb::Action::None);
+	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
+	TEST_ASSERT_TRUE(fb.onFallback());
+	TEST_ASSERT_TRUE(fb.tick(1000 + Fb::kWaitMs + 1, false) == Fb::Action::None);
+}
+
+static void test_no_fallback_with_dhcp() {
+	Fb fb;
+	fb.onLinkUp(0);
+	fb.onLease();
+	TEST_ASSERT_TRUE(fb.tick(10 * Fb::kWaitMs, false) == Fb::Action::None);
+	// The lease runs out and DHCP keeps trying by itself; give it the same time before falling back.
+	fb.onLeaseLost(500000);
+	TEST_ASSERT_TRUE(fb.tick(500000 + Fb::kWaitMs - 1, false) == Fb::Action::None);
+	TEST_ASSERT_TRUE(fb.tick(500000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
+}
+
+static void test_looks_for_dhcp_again_only_when_idle() {
+	Fb fb;
+	fb.onLinkUp(0);
+	uint32_t now = Fb::kWaitMs;
+	TEST_ASSERT_TRUE(fb.tick(now, false) == Fb::Action::UseFallback);
+
+	// Busy (Companion connected or someone on the page): never drop the address.
+	for (int i = 0; i < 10; i++) TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs, true) == Fb::Action::None);
+	// A full quiet interval after it stops being busy.
+	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs - 1, false) == Fb::Action::None);
+	TEST_ASSERT_TRUE(fb.tick(now += 1, false) == Fb::Action::StartDhcp);
+	TEST_ASSERT_FALSE(fb.onFallback());
+
+	// Nothing answers: back to the fallback, and try again later.
+	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeForMs - 1, false) == Fb::Action::None);
+	TEST_ASSERT_TRUE(fb.tick(now += 1, false) == Fb::Action::UseFallback);
+	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeEveryMs, false) == Fb::Action::StartDhcp);
+
+	// This time DHCP answers: stay on it.
+	fb.onLease();
+	TEST_ASSERT_TRUE(fb.tick(now += Fb::kProbeForMs * 10, false) == Fb::Action::None);
+	TEST_ASSERT_FALSE(fb.onFallback());
+}
+
+static void test_cable_pulled_on_fallback_starts_with_dhcp() {
+	Fb fb;
+	fb.onLinkUp(0);
+	fb.tick(Fb::kWaitMs, false);
+	TEST_ASSERT_TRUE(fb.onLinkDown() == Fb::Action::StartDhcp);
+	TEST_ASSERT_TRUE(fb.tick(10 * Fb::kWaitMs, false) == Fb::Action::None); // no link, so no fallback
+	fb.onLinkUp(1000000);
+	TEST_ASSERT_TRUE(fb.tick(1000000 + Fb::kWaitMs, false) == Fb::Action::UseFallback);
+
+	Fb leased;
+	leased.onLinkUp(0);
+	leased.onLease();
+	TEST_ASSERT_TRUE(leased.onLinkDown() == Fb::Action::None);
+}
+
+static void test_reads_typed_addresses() {
+	TEST_ASSERT_EQUAL_HEX32(0xc0a80064, *parseIpv4("192.168.0.100"));
+	TEST_ASSERT_EQUAL_STRING("10.0.255.1", formatIpv4(*parseIpv4("10.0.255.1")).c_str());
+	for (const char *bad : {"", "192.168.0", "192.168.0.256", "1.2.3.4.5", "1..2.3", "a.b.c.d", "192.168.0.1 ", "1234.1.1.1"}) {
+		TEST_ASSERT_FALSE_MESSAGE(parseIpv4(bad).has_value(), bad);
+	}
+}
+
+static void test_reads_the_network_form() {
+	auto r = parseNetworkForm("dhcp\n\n\n");
+	TEST_ASSERT_TRUE(r.config && r.config->dhcp);
+
+	r = parseNetworkForm("static\r\n10.1.2.3\r\n255.255.0.0\r\n10.1.0.1\r\n");
+	TEST_ASSERT_TRUE(r.config && !r.config->dhcp);
+	TEST_ASSERT_EQUAL_HEX32(0x0a010203, r.config->ip);
+	TEST_ASSERT_EQUAL_HEX32(0xffff0000, r.config->mask);
+	TEST_ASSERT_EQUAL_HEX32(0x0a010001, r.config->gateway);
+	TEST_ASSERT_EQUAL_STRING("static\n10.1.2.3\n255.255.0.0\n10.1.0.1\n", formatNetworkForm(*r.config).c_str());
+
+	r = parseNetworkForm("static\n192.168.0.100\n255.255.255.0\n");
+	TEST_ASSERT_TRUE(r.config && r.config->gateway == 0); // no gateway is fine on a closed network
+
+	const char *bad[] = {
+		"", "something\n", "static\nnot an ip\n255.255.255.0\n", "static\n192.168.0.100\n255.0.255.0\n",
+		"static\n192.168.0.100\n0.0.0.0\n", "static\n192.168.0.100\n255.255.255.255\n",
+		"static\n192.168.0.0\n255.255.255.0\n", "static\n192.168.0.255\n255.255.255.0\n",
+		"static\n192.168.0.100\n255.255.255.0\n192.168.1.1\n", "static\n192.168.0.100\n255.255.255.0\n192.168.0.100\n",
+	};
+	for (const char *body : bad) {
+		r = parseNetworkForm(body);
+		TEST_ASSERT_FALSE_MESSAGE(r.config.has_value(), body);
+		TEST_ASSERT_FALSE(r.error.empty());
+	}
+}
+
+static void test_hold_the_muteme_to_reset() {
+	HoldToReset reset;
+	reset.onPressed(0); // before it appears: nothing
+	TEST_ASSERT_FALSE(reset.tick(HoldToReset::kHoldMs * 2));
+
+	reset.onAttached(6000);
+	reset.onPressed(7000);
+	reset.onReleased(); // let go too soon
+	TEST_ASSERT_FALSE(reset.tick(7000 + HoldToReset::kHoldMs));
+	reset.onPressed(8000);
+	TEST_ASSERT_FALSE(reset.tick(8000 + HoldToReset::kHoldMs - 1));
+	TEST_ASSERT_TRUE(reset.tick(8000 + HoldToReset::kHoldMs));
+	TEST_ASSERT_FALSE(reset.tick(8000 + HoldToReset::kHoldMs + 1)); // once only
+}
+
+static void test_no_reset_outside_the_window() {
+	HoldToReset reset;
+	reset.onAttached(6000);
+	reset.onPressed(6000 + HoldToReset::kWindowMs); // too late: a normal long press
+	TEST_ASSERT_FALSE(reset.tick(6000 + HoldToReset::kWindowMs + HoldToReset::kHoldMs));
+
+	HoldToReset replugged;
+	replugged.onAttached(6000);
+	replugged.onAttached(100000); // plugged in again later: the window doesn't reopen
+	replugged.onPressed(100000);
+	TEST_ASSERT_FALSE(replugged.tick(100000 + HoldToReset::kHoldMs));
 }
 
 int main() {
@@ -425,7 +622,18 @@ int main() {
 	RUN_TEST(test_retries_registration_until_accepted);
 	RUN_TEST(test_unplugging_the_muteme_removes_the_surface);
 	RUN_TEST(test_reconnects_cleanly_while_held);
-	RUN_TEST(test_led_shows_colour_identify_and_nothing_when_disconnected);
+	RUN_TEST(test_led_follows_companion_and_identify);
+	RUN_TEST(test_led_when_companion_does_not_have_the_surface);
+	RUN_TEST(test_reads_the_box_form);
+	RUN_TEST(test_host_names);
 	RUN_TEST(test_cleans_typed_addresses);
+	RUN_TEST(test_fallback_after_30_s_without_dhcp);
+	RUN_TEST(test_no_fallback_with_dhcp);
+	RUN_TEST(test_looks_for_dhcp_again_only_when_idle);
+	RUN_TEST(test_cable_pulled_on_fallback_starts_with_dhcp);
+	RUN_TEST(test_reads_typed_addresses);
+	RUN_TEST(test_reads_the_network_form);
+	RUN_TEST(test_hold_the_muteme_to_reset);
+	RUN_TEST(test_no_reset_outside_the_window);
 	return UNITY_END();
 }

@@ -4,6 +4,7 @@
 
 #include "board.h"
 #include "esp_check.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "led_strip.h"
@@ -14,10 +15,12 @@ namespace {
 
 constexpr char kTag[] = "status";
 constexpr uint32_t kLampTestMs = 500;
-constexpr uint32_t kRefreshMs = 250;
+constexpr uint32_t kRefreshMs = 125;
+constexpr uint32_t kIdentifyFlashMs = 250;
 
 std::atomic<Status> wanted{Status::Starting};
 std::atomic<bool> faulty{false};
+std::atomic<int64_t> identifyUntilUs{0};
 led_strip_handle_t strip;
 
 void set(uint8_t r, uint8_t g, uint8_t b) {
@@ -33,7 +36,15 @@ void run(void *) {
 	set(0, 0, 40);
 	vTaskDelay(pdMS_TO_TICKS(kLampTestMs));
 
-	for (bool flash = false;; flash = !flash) {
+	for (;;) {
+		const int64_t nowUs = esp_timer_get_time();
+		const bool flash = nowUs / 1000 / kIdentifyFlashMs % 2 == 0;
+		if (nowUs < identifyUntilUs) {
+			const uint8_t white = flash ? 60 : 0;
+			set(white, white, white);
+			vTaskDelay(pdMS_TO_TICKS(kRefreshMs));
+			continue;
+		}
 		switch (current()) {
 		case Status::Starting:
 			set(15, 15, 15);
@@ -74,6 +85,8 @@ esp_err_t start() {
 	ESP_RETURN_ON_FALSE(xTaskCreate(run, "status", 3072, nullptr, 2, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag, "task");
 	return ESP_OK;
 }
+
+void identify(uint32_t forMs) { identifyUntilUs = esp_timer_get_time() + int64_t(forMs) * 1000; }
 
 void show(Status status) {
 	if (status == Status::Fault) faulty = true;

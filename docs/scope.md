@@ -81,17 +81,24 @@ tested on the PC.
 - **Surface:** registers with Companion's Satellite API (TCP 16622) as a surface with one key. It exists
   in Companion only while a MuteMe is plugged in. Its id comes from the board's MAC address.
 - **LED:** follows the key's colour, rounded to the MuteMe's eight colours the same way as the plugin.
-- **When Companion is unreachable:** an option on the web page: off (default), slow flash or a fixed
-  colour. Off means it never shows a stale colour.
+- **When Companion doesn't have the surface** (unreachable, not set, or still connecting after power-up):
+  the MuteMe is off (default), steady or flashing once a second, in a colour chosen on the page.
 - **Identify:** a tick box in the surface's settings in Companion, as in the plugin, and a button on the
-  web page.
-- **Settings:** a web page on the box, for the Companion address, the box's name, its own address and the
-  options above.
-- **Box address:** DHCP by default, or a static address set on the page. With no DHCP for about 30 s it
-  falls back to 192.168.0.100/24, and moves to DHCP if that appears later. Two boxes with no DHCP would
-  clash, so set those up one at a time.
-- **Network reset:** shortly after the MuteMe appears at power-up, hold the MuteMe for 10 s until it flashes. Holding BOOT
-  while the box is running does the same. Only the network settings are reset. (BOOT held during
+  page that flashes the MuteMe and the STATUS light white for 10 s. The STATUS light finds the box
+  itself, even without a MuteMe.
+- **Name:** set on the page. Shown as the page's heading and sent to Companion as the surface's product
+  name, so boxes can be told apart; changing it reconnects to Companion at once. It is also the network
+  host name (`muteme-<name>`), from the next restart.
+- **Settings:** a web page on the box, for all of the above and the Companion address.
+- **Box address:** DHCP or static, chosen on the page; static is used whether or not DHCP is there.
+  Changing it restarts the box. With a static gateway, name lookups go to the gateway. In DHCP mode,
+  with no answer within 30 s of the cable going in, it uses 192.168.0.100/24. On that fallback it looks
+  for DHCP again once a minute for up to 15 s, but only while Companion isn't connected and the page
+  hasn't been used for 2 minutes, as looking drops the fallback address. Two boxes on the fallback
+  would clash, so set those up one at a time.
+- **Network reset:** hold the MuteMe for 10 s, starting within 30 s of it appearing after power-up, or
+  hold BOOT for 5 s while the box is running. Either sets DHCP, flashes the MuteMe white and restarts; the
+  Companion address is kept. The MuteMe hold also presses the Companion button. (BOOT held during
   power-up puts the chip in download mode instead.)
 - **Updates:** over the web page. New firmware that restarts before getting a network address is replaced by
   the previous one. Like the rest of the page there is no password, so anyone on the network can do it.
@@ -103,8 +110,12 @@ tested on the PC.
 1. [x] Board, Ethernet with DHCP, STATUS light, and a web page showing the status and the log.
 2. [x] MuteMe over USB: touch and LED. The port is now a USB host, so there are no COM-port logs.
 3. [x] Companion: surface, press, colour, identify, reconnect. Its address is set on the web page.
-4. [ ] The other settings: name, LED when disconnected, the box's own address. Address fallback, network reset, identify button.
-5. [x] Updates over the network (brought forward, so the MuteMe can stay plugged in during development).
+4. [x] Box address (DHCP or static), the fallback without DHCP and the network reset. Static and the
+   MuteMe reset are tried on the box. Not yet tried: the fallback (no network without DHCP to hand) and
+   the BOOT reset (the board is in its case).
+5. [x] The other settings: name, LED when Companion doesn't have the surface, identify button on the page.
+   Tried on the box.
+6. [x] Updates over the network (brought forward, so the MuteMe can stay plugged in during development).
 
 ### MuteMe facts (an Original, 20a0:42da, on the box)
 

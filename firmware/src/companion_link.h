@@ -30,5 +30,6 @@ private:
 	bool sendFailed_ = false;
 	bool quiet_ = false; // the last attempt failed too, so don't fill the log
 	std::string host_;
+	std::string name_;
 	uint32_t sinceMs_ = 0; // when the current state began
 };

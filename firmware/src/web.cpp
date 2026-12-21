@@ -30,6 +30,8 @@ namespace {
 
 constexpr char kTag[] = "web";
 
+std::string ownName; // the host name in use, which changes at the next restart
+
 constexpr char kPage[] = R"(<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23222'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23a050ff' stroke-width='4'/%3E%3C/svg%3E">
@@ -71,7 +73,7 @@ input:not([type=file]){width:100%;min-width:0}
 input[type=file]{border:0;padding:0;height:auto;background:none}
 input[type=file]::file-selector-button{font:inherit;color:inherit;height:2.2rem;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:0 1rem;margin-right:.75rem;cursor:pointer}
 input[type=file]::file-selector-button:hover{border-color:var(--muted)}
-button{background:var(--card);cursor:pointer;padding:0 1rem}
+button{background:var(--card);cursor:pointer;padding:0 1rem;white-space:nowrap;flex-shrink:0}
 button:hover{border-color:var(--muted)}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:rgba(0,0,0,.25)}
 button:disabled{opacity:.5;cursor:default}
@@ -83,7 +85,8 @@ button:disabled{opacity:.5;cursor:default}
 #menu button,#menu a{display:flex;align-items:center;height:2.2rem;padding:0 .7rem;border:0;border-radius:5px;background:none;color:inherit;text-decoration:none;white-space:nowrap}
 #menu button:hover,#menu a:hover{background:var(--bg)}
 #menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:.3rem 0}
-.reply{color:var(--muted);font-size:.9rem}
+.reply{color:var(--muted);font-size:.9rem;margin:.8rem 0 0}
+button.primary{min-width:6.5rem}
 pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;overflow:auto;height:22rem;font-size:12.5px;line-height:1.4}
 @media (min-width:62rem){main{max-width:68rem}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;grid-template-areas:'box net' 'comp fw'}.cols section{display:flex;flex-direction:column}#box{grid-area:box}#comp{grid-area:comp}#net{grid-area:net}#fw{grid-area:fw}}
 @media (max-width:40rem){.facts{grid-template-columns:1fr}#key .cols2{grid-template-columns:1fr}}
@@ -126,25 +129,25 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 <option value="dim">Dim</option><option value="off">Off</option></select></div>
 <label for="mutemelight">MuteMe ring</label><div class="row"><select id="mutemelight"><option value="normal">Normal</option>
 <option value="dim">Dim</option></select>
-<span class="end"><span id="boxsaved" class="reply"></span><button id="savebox" class="primary">Save</button></span></div>
-</div></section>
+<span class="end"><button id="savebox" class="primary">Save</button></span></div>
+</div><p id="boxsaved" class="reply"></p></section>
 <section id="comp"><h2>Companion</h2>
 <div class="grid"><label for="companion">Address</label><div class="row"><input id="companion" placeholder="192.168.1.50">
-<span class="end"><span id="saved" class="reply"></span><button id="find" title="Looks for Companions on this network">Find</button>
+<span class="end"><button id="find" title="Looks for Companions on this network">Find</button>
 <button id="save" class="primary">Save</button></span></div>
-<span></span><div id="found" class="found" hidden></div></div></section>
+<span></span><div id="found" class="found" hidden></div></div><p id="saved" class="reply"></p></section>
 <section id="net"><h2>Box address</h2>
 <div class="grid">
 <label for="mode">Address from</label><div class="row" id="moderow"><select id="mode"><option value="dhcp">DHCP</option><option value="static">Static</option></select></div>
 <label for="ip" class="fixed">Address</label><input id="ip" class="fixed" placeholder="192.168.0.100">
 <label for="mask" class="fixed">Mask</label><input id="mask" class="fixed" placeholder="255.255.255.0">
 <label for="gateway" class="fixed">Gateway</label><div class="row fixed" id="gatewayrow"><input id="gateway" placeholder="optional">
-<span class="end" id="applyend"><span id="applied" class="reply"></span><button id="apply" class="primary">Save and restart</button></span></div>
-</div>
+<span class="end" id="applyend"><button id="apply" class="primary">Save and restart</button></span></div>
+</div><p id="applied" class="reply"></p>
 <p class="note">Falls back to 169.254.x.x after 30 s without DHCP.
 Reset to DHCP: hold the MuteMe 10 s after power-up, or BOOT 5 s.</p></section>
 <section id="fw"><h2>Update firmware</h2>
-<div class="row"><input type="file" id="file" accept=".bin"><span class="end"><span id="result" class="reply"></span><button id="send">Update</button></span></div></section></div>
+<div class="row"><input type="file" id="file" accept=".bin"><span class="end"><button id="send">Update</button></span></div><p id="result" class="reply"></p></section></div>
 <section><h2>Log</h2><pre id="log"></pre></section>
 
 </main>
@@ -179,6 +182,24 @@ function fill(id, facts) {
 	}
 }
 let updateRoom = 0 // bytes, from /status
+let host = '' // the box's host name, from /status
+let reopening = false
+const byAddress = /^[\d.]+$/.test(location.hostname) // opened by IP address rather than by name
+// After a restart: wait for the box to go, then for it to answer at url, and open the page there.
+async function reopenAt(url) {
+	reopening = true
+	state.textContent = 'Restarting'
+	pill.className = 'pill waiting'
+	const answers = at => fetch(at, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(2000) }).then(() => true, () => false)
+	const pause = ms => new Promise(r => setTimeout(r, ms))
+	for (let i = 0; i < 20 && await answers('/status'); i++) await pause(500)
+	for (const until = Date.now() + 90000; Date.now() < until; await pause(1000)) {
+		if (await answers(url + 'status')) { location.href = url; return }
+	}
+	reopening = false
+	state.textContent = `Not back at ${url} after 90 s`
+	pill.className = 'pill bad'
+}
 function showStatus(text) {
 	const facts = {}
 	for (const line of text.split('\n')) {
@@ -186,6 +207,8 @@ function showStatus(text) {
 		if (tab > 0) facts[line.slice(0, tab)] = line.slice(tab + 1)
 	}
 	updateRoom = Number(facts.updateRoom) || 0
+	host = facts.host || host
+	if (reopening) return
 	state.textContent = facts.state || 'Unknown'
 	pill.className = 'pill ' + (kinds[facts.state] || 'bad') + (facts.muteme === 'not found' ? ' missing' : '')
 	fill('network', facts)
@@ -194,11 +217,14 @@ function showStatus(text) {
 		`Up ${facts.uptime}. Firmware ${facts.firmware}. Last started by: ${facts.started}.`
 }
 async function refreshStatus() {
+	if (reopening) return setTimeout(refreshStatus, 1000) // the box is going, or back under another name
 	try {
 		showStatus(await (await fetch('/status', { signal: AbortSignal.timeout(3000) })).text())
 	} catch {
-		state.textContent = 'No reply from the box'
-		pill.className = 'pill bad'
+		if (!reopening) {
+			state.textContent = 'No reply from the box'
+			pill.className = 'pill bad'
+		}
 	}
 	setTimeout(refreshStatus, 1000) // often enough to watch the button
 }
@@ -215,6 +241,7 @@ function withTimes(text, boxMs, wallMs) {
 	})
 }
 async function refreshLog() {
+	if (reopening) return setTimeout(refreshLog, 2000)
 	let wait = 2000
 	try {
 		const reply = await (await fetch(logFrom === null ? '/log' : `/log?from=${logFrom}`, { signal: AbortSignal.timeout(3000) })).text()
@@ -246,6 +273,17 @@ const file = document.getElementById('file'), send = document.getElementById('se
 const post = (path, body) => fetch(path, { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body })
 const boxname = document.getElementById('boxname'), look = document.getElementById('look'), colour = document.getElementById('colour')
 const statuslight = document.getElementById('statuslight'), mutemelight = document.getElementById('mutemelight')
+// A save shows on its button for 2 s, so nothing moves; anything more, or an error, goes under the card.
+function answer(button, note, text, ok) {
+	const rest = ok && text.startsWith('Saved') ? text.slice(5).replace(/^[.,]\s*/, '') : null
+	note.textContent = rest === null ? text : rest.charAt(0).toUpperCase() + rest.slice(1)
+	if (rest === null) return
+	button.dataset.label ??= button.textContent
+	button.style.minWidth = button.offsetWidth + 'px' // a shorter label mustn't shrink it
+	button.textContent = 'Saved \u2713'
+	clearTimeout(button.timer)
+	button.timer = setTimeout(() => { button.textContent = button.dataset.label }, 2000)
+}
 const boxsaved = document.getElementById('boxsaved'), heading = document.getElementById('name')
 const showName = () => { heading.textContent = document.title = boxname.value || 'MuteMe box'; colour.hidden = look.value === 'off' }
 look.onchange = showName
@@ -258,16 +296,26 @@ fetch('/box').then(r => r.text()).then(t => {
 	mutemelight.value = lines[4] || 'normal'
 	showName()
 })
-document.getElementById('savebox').onclick = async () => {
+const savebox = document.getElementById('savebox')
+savebox.onclick = async () => {
 	try {
 		const reply = await post('/box', [boxname.value, look.value, colour.value, statuslight.value, mutemelight.value].join('\n'))
-		boxsaved.textContent = await reply.text()
+		answer(savebox, boxsaved, await reply.text(), reply.ok)
 		if (reply.ok) showName()
+		const newHost = reply.headers.get('X-New-Host')
+		if (newHost) {
+			const url = byAddress ? location.origin + '/' : `http://${newHost}.local/`
+			if (confirm(`Restart now to use the new host name? The page reopens at ${url}`)) {
+				boxsaved.textContent = ''
+				await post('/restart', '')
+				reopenAt(url)
+			}
+		}
 	} catch { boxsaved.textContent = 'Failed: no reply from the box' }
 }
 document.getElementById('identify').onclick = () => post('/identify', '').catch(() => {})
 document.getElementById('restart').onclick = () => {
-	if (confirm('Restart? MuteMe drops out of Companion for a few seconds.')) post('/restart', '').catch(() => {})
+	if (confirm('Restart? MuteMe drops out of Companion for a few seconds.')) post('/restart', '').then(() => reopenAt(location.origin + '/'), () => {})
 }
 const menu = document.getElementById('menu')
 document.getElementById('more').onclick = event => { menu.hidden = !menu.hidden; event.stopPropagation() }
@@ -282,7 +330,11 @@ document.getElementById('savelog').onclick = () => {
 }
 document.getElementById('reset').onclick = async () => {
 	if (!confirm('Reset all settings and restart on DHCP?')) return
-	try { alert(await (await post('/reset', '')).text()) } catch { alert('Failed: no reply from the box') }
+	try {
+		const reply = await post('/reset', '')
+		if (reply.ok) reopenAt('http://muteme-box.local/')
+		else alert(await reply.text())
+	} catch { alert('Failed: no reply from the box') }
 }
 const companion = document.getElementById('companion'), saved = document.getElementById('saved')
 fetch('/companion').then(r => r.text()).then(t => { companion.value = t })
@@ -312,10 +364,11 @@ find.onclick = async () => {
 	saved.textContent = results.length ? '' : 'None found'
 	find.disabled = false
 }
-document.getElementById('save').onclick = async () => {
+const save = document.getElementById('save')
+save.onclick = async () => {
 	try {
 		const reply = await fetch('/companion', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body: companion.value })
-		saved.textContent = await reply.text()
+		answer(save, saved, await reply.text(), reply.ok)
 	} catch { saved.textContent = 'Failed: no reply from the box' }
 }
 const mode = document.getElementById('mode'), fixed = document.querySelectorAll('.fixed'), applied = document.getElementById('applied')
@@ -333,11 +386,13 @@ fetch('/network').then(r => r.text()).then(t => {
 	fields.forEach((f, i) => { f.value = lines[i + 1] || '' })
 	showFixed()
 })
-document.getElementById('apply').onclick = async () => {
+const apply = document.getElementById('apply')
+apply.onclick = async () => {
 	const body = [mode.value, ...fields.map(f => f.value)].join('\n')
 	try {
 		const reply = await fetch('/network', { method: 'POST', headers: { 'X-MuteMe-Box': '1' }, body })
-		applied.textContent = await reply.text()
+		answer(apply, applied, await reply.text(), reply.ok)
+		if (reply.ok) reopenAt(mode.value === 'static' ? `http://${fields[0].value.trim()}/` : byAddress ? `http://${host}.local/` : location.origin + '/')
 	} catch { applied.textContent = 'Failed: no reply from the box' }
 }
 send.onclick = async () => {
@@ -356,6 +411,7 @@ send.onclick = async () => {
 		const reply = await post('/update', chosen)
 		result.textContent = await reply.text()
 		if (!reply.ok) file.value = '' // refused by the box
+		else reopenAt(location.origin + '/')
 	} catch { result.textContent = 'Failed: the connection was lost' }
 	send.disabled = false
 }
@@ -448,7 +504,10 @@ esp_err_t saveBox(httpd_req_t *request) {
 	if (settings::setBox(*parsed.config) != ESP_OK) {
 		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save");
 	}
-	return httpd_resp_sendstr(request, "Saved. Host name changes on restart.");
+	const std::string host = hostName(*parsed.config);
+	if (host == ownName) return httpd_resp_sendstr(request, "Saved");
+	httpd_resp_set_hdr(request, "X-New-Host", host.c_str()); // the page offers to restart and reopen there
+	return httpd_resp_sendstr(request, "Saved. Restart to use the new host name");
 }
 
 esp_err_t startIdentify(httpd_req_t *request) {
@@ -545,7 +604,6 @@ esp_err_t saveSetup(httpd_req_t *request) {
 using Handler = esp_err_t (*)(httpd_req_t *);
 
 // The network host name as it was at start-up, which is when it is set.
-std::string ownName;
 
 // Every request comes through here, and is only answered if it was addressed to this box (see isOwnHost).
 esp_err_t guarded(httpd_req_t *request) {
@@ -580,6 +638,9 @@ bool isFromOurPage(httpd_req_t *request) {
 
 esp_err_t start() {
 	ownName = hostName(settings::box());
+	// Each refusal is logged here already; the server's own two lines per refusal only repeat it.
+	esp_log_level_set("httpd_txrx", ESP_LOG_ERROR);
+	esp_log_level_set("httpd_uri", ESP_LOG_ERROR);
 	httpd_handle_t server = nullptr;
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.stack_size = 8192;

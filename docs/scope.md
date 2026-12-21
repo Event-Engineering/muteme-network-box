@@ -157,7 +157,12 @@ tested on the PC.
   name. Anything else gets a 403, so a web site can't point a name of its own at the box and drive the page
   through someone's browser (DNS rebinding). A name the network's own DNS gives the box is refused too: use
   the address or the `.local` name.
-- **Restart:** a button on the page.
+- **Restart:** a button on the page. After any restart it starts (Restart, a rename, Box address, Reset
+  all settings, an update), the page waits for the box to go and come back, then reopens where it will
+  answer: the new `.local` name or static address, or the same address. Renaming asks to restart, as the
+  new host name only takes effect then; nothing else in "This box" needs one.
+- **Saving:** a save shows as "Saved ✓" on its button for 2 s; anything more, or an error, is a line under
+  the card, so the rows don't reflow.
 - **Reset all settings:** in the page's menu, after a confirm. Clears every setting (name, Companion
   address, box address, looks and brightness) and restarts on DHCP. Flashing over USB keeps the settings;
   `pio run -e box -t erase` clears them too.
@@ -190,8 +195,8 @@ tested on the PC.
    subnet; it works with Tailscale off.
 9. [x] Page menu (Save log, firmware releases, Reset all settings), touch and no-MuteMe looks on the
    status light, surface ID and touch count, log times from NTP or the browser. Tried on the box: the
-   status light, the key, the touch count and log times with NTP. Not yet tried: Save log, Reset all settings,
-   two boxes with one name, and log times without NTP.
+   status light, the key, the touch count, Save log, Reset all settings, two boxes with one name and log
+   times with NTP. Not yet tried: log times without NTP.
 
 ### MuteMe facts (an Original, 20a0:42da, on the box)
 

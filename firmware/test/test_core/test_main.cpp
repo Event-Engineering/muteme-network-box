@@ -628,6 +628,12 @@ void test_only_answers_to_its_own_host_names() {
 	TEST_ASSERT_TRUE(isOwnHost("muteme-orange", name));
 	TEST_ASSERT_TRUE(isOwnHost("MuteMe-Orange.local", name));
 	TEST_ASSERT_TRUE(isOwnHost("muteme-orange.local.:8080", name));
+	// Renamed by Bonjour because another box has the same name.
+	TEST_ASSERT_TRUE(isOwnHost("muteme-orange-2.local", name));
+	TEST_ASSERT_TRUE(isOwnHost("muteme-stage-3.local", "muteme-stage-2"));
+	TEST_ASSERT_FALSE(isOwnHost("muteme-orange-2.evil.example", name));
+	TEST_ASSERT_FALSE(isOwnHost("muteme-orange-x.local", name));
+	TEST_ASSERT_FALSE(isOwnHost(".local", name));
 	// A name someone else controls, however it is dressed up.
 	TEST_ASSERT_FALSE(isOwnHost("evil.example", name));
 	TEST_ASSERT_FALSE(isOwnHost("muteme-orange.evil.example", name));

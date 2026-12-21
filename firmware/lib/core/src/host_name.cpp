@@ -16,6 +16,19 @@ std::optional<std::string> cleanHost(const std::string &text) {
 	return host;
 }
 
+namespace {
+
+// "muteme-box-2" to "muteme-box". When two boxes have the same name, Bonjour renames the later one by
+// adding a number, or by counting up the number it already ends with.
+std::string withoutNumber(const std::string &name) {
+	const size_t dash = name.rfind('-');
+	if (dash == std::string::npos || dash == 0 || dash + 1 == name.size()) return name;
+	if (name.find_first_not_of("0123456789", dash + 1) != std::string::npos) return name;
+	return name.substr(0, dash);
+}
+
+} // namespace
+
 bool isOwnHost(const std::string &header, const std::string &hostName) {
 	std::string host = header;
 	const size_t colon = host.rfind(':');
@@ -24,5 +37,10 @@ bool isOwnHost(const std::string &header, const std::string &hostName) {
 	}
 	if (!host.empty() && host.back() == '.') host.pop_back();
 	for (char &c : host) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-	return parseIpv4(host).has_value() || host == hostName || host == hostName + ".local";
+	if (parseIpv4(host).has_value()) return true;
+	const std::string local = ".local";
+	if (host.size() > local.size() && host.compare(host.size() - local.size(), local.size(), local) == 0) {
+		host.resize(host.size() - local.size());
+	}
+	return !host.empty() && withoutNumber(host) == withoutNumber(hostName);
 }

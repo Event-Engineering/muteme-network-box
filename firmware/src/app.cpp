@@ -94,6 +94,7 @@ private:
 		case muteme_usb::Event::Type::Attached:
 			ESP_LOGI(kTag, "MuteMe attached");
 			attached = true;
+			status_light::setMuteMePresent(true);
 			shown_ = kUnknown;
 			holdReset_.onAttached(nowMs());
 			session_.setPresent(true, nowMs());
@@ -101,6 +102,7 @@ private:
 		case muteme_usb::Event::Type::Detached:
 			ESP_LOGW(kTag, "MuteMe unplugged");
 			attached = false;
+			status_light::setMuteMePresent(false);
 			handle(touch_.reset());
 			session_.setPresent(false, nowMs());
 			break;
@@ -114,8 +116,13 @@ private:
 		if (change == muteme::TouchChange::None) return;
 		const bool pressed = change == muteme::TouchChange::Pressed;
 		ESP_LOGI(kTag, "%s", pressed ? "Pressed" : "Released");
-		if (pressed) holdReset_.onPressed(nowMs());
-		else holdReset_.onReleased();
+		status_light::touched(pressed);
+		if (pressed) {
+			++touches_;
+			holdReset_.onPressed(nowMs());
+		} else {
+			holdReset_.onReleased();
+		}
 		session_.setPressed(pressed);
 	}
 
@@ -186,6 +193,7 @@ private:
 		const uint32_t now = nowMs();
 		snapshotMs_ = now;
 		std::string text = "companion\t" + companionText() + "\n";
+		text += "surfaceId\t" + deviceId_ + "\n";
 		if (link_.connected()) {
 			text += "connectedFor\t" + formatDuration((now - link_.connectedSinceMs()) / 1000) + "\n";
 		}
@@ -199,6 +207,7 @@ private:
 				"\n";
 		if (attached) {
 			text += std::string("button\t") + (touch_.pressed() ? "pressed" : "released") + "\n";
+			text += "touches\t" + std::to_string(touches_) + "\n";
 			text += "led\t" + led_.describe(now) + "\n";
 		}
 		const std::lock_guard lock(snapshotMutex);
@@ -207,6 +216,8 @@ private:
 
 	static constexpr int kUnknown = -1;
 	uint32_t snapshotMs_ = 0;
+	uint32_t touches_ = 0; // since start, to set against what Companion saw
+	const std::string deviceId_ = deviceId();
 
 	muteme::TouchTracker touch_;
 	HoldToReset holdReset_;
@@ -216,7 +227,7 @@ private:
 	int shown_ = kUnknown;
 	bool failed_ = false;
 	uint32_t failedMs_ = 0;
-	satellite::Session session_{deviceId(), displayName(settings::box()),
+	satellite::Session session_{deviceId_, displayName(settings::box()),
 								{[this](const std::string &line) { link_.send(line); },
 								 [this](muteme::Rgb colour) { led_.setColour(colour); },
 								 [this](bool on) { led_.setIdentify(on); },

@@ -152,4 +152,15 @@ esp_err_t setNetwork(const NetworkConfig &config) {
 
 esp_err_t resetNetwork() { return setNetwork(NetworkConfig{}); }
 
+esp_err_t resetAll() {
+	nvs_handle_t nvs;
+	esp_err_t err = nvs_open(kNamespace, NVS_READWRITE, &nvs);
+	if (err != ESP_OK) return err;
+	err = nvs_erase_all(nvs);
+	if (err == ESP_OK) err = nvs_commit(nvs);
+	nvs_close(nvs);
+	if (err == ESP_OK) ESP_LOGW(kTag, "All settings cleared");
+	return err;
+}
+
 } // namespace settings

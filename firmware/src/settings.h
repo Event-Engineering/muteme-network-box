@@ -30,5 +30,7 @@ uint32_t generation();
 
 // Back to DHCP. Keeps the Companion address.
 esp_err_t resetNetwork();
+// Every setting back to how a new box has it. Restart afterwards: the ones in use are not changed.
+esp_err_t resetAll();
 
 } // namespace settings

@@ -6,7 +6,7 @@
 
 namespace restart {
 
-enum class Why : uint32_t { Settings = 1, Update, NetworkReset, Page };
+enum class Why : uint32_t { Settings = 1, Update, NetworkReset, Page, AllReset };
 
 // Call first thing at start-up, before anything restarts.
 void begin();

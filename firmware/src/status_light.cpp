@@ -18,11 +18,17 @@ constexpr char kTag[] = "status";
 constexpr uint32_t kLampTestMs = 500;
 constexpr uint32_t kRefreshMs = 125;
 constexpr uint32_t kIdentifyFlashMs = 250;
+constexpr uint32_t kTouchMinMs = 150;
+constexpr uint32_t kMissingBlinkMs = 1000;
 
 std::atomic<Status> wanted{Status::Starting};
 std::atomic<bool> faulty{false};
 std::atomic<int64_t> identifyUntilUs{0};
 std::atomic<Brightness> brightness{Brightness::Normal};
+std::atomic<bool> mutemePresent{false};
+std::atomic<bool> held{false};
+std::atomic<int64_t> touchedUntilUs{0};
+std::atomic<TaskHandle_t> task{nullptr};
 led_strip_handle_t strip;
 
 void setFull(uint8_t r, uint8_t g, uint8_t b) {
@@ -64,27 +70,39 @@ void run(void *) {
 			vTaskDelay(pdMS_TO_TICKS(kRefreshMs));
 			continue;
 		}
+		uint8_t r = 0, g = 0, b = 0;
+		bool network = true;
 		switch (current()) {
 		case Status::Starting:
-			set(15, 15, 15);
+			r = g = b = 15;
+			network = false;
 			break;
 		case Status::Fault:
-			set(flash ? 60 : 0, 0, 0);
+			r = flash ? 60 : 0;
+			network = false;
 			break;
 		case Status::NoLink:
-			set(40, 0, 0);
+			r = 40;
 			break;
 		case Status::NoAddress:
-			set(40, 16, 0);
+			r = 40, g = 16;
 			break;
 		case Status::Online:
-			set(0, 0, 40);
+			b = 40;
 			break;
 		case Status::Connected:
-			set(0, 40, 0);
+			g = 40;
 			break;
 		}
-		vTaskDelay(pdMS_TO_TICKS(kRefreshMs));
+		const int64_t touchedLeftUs = touchedUntilUs - nowUs;
+		const bool dark = network && (held || touchedLeftUs > 0 ||
+									  (!mutemePresent && nowUs / 1000 / kMissingBlinkMs % 2 == 1));
+		if (dark) set(0, 0, 0);
+		else set(r, g, b);
+		// Woken early by a touch; back on time when the shortest touch has been shown.
+		uint32_t waitMs = kRefreshMs;
+		if (touchedLeftUs > 0) waitMs = std::min<uint32_t>(waitMs, touchedLeftUs / 1000 + 1);
+		ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitMs));
 	}
 }
 
@@ -101,13 +119,23 @@ esp_err_t start() {
 	rmt.resolution_hz = 10 * 1000 * 1000;
 
 	ESP_RETURN_ON_ERROR(led_strip_new_rmt_device(&config, &rmt, &strip), kTag, "LED driver");
-	ESP_RETURN_ON_FALSE(xTaskCreate(run, "status", 3072, nullptr, 2, nullptr) == pdPASS, ESP_ERR_NO_MEM, kTag, "task");
+	TaskHandle_t handle = nullptr;
+	ESP_RETURN_ON_FALSE(xTaskCreate(run, "status", 3072, nullptr, 2, &handle) == pdPASS, ESP_ERR_NO_MEM, kTag, "task");
+	task = handle;
 	return ESP_OK;
 }
 
 void identify(uint32_t forMs) { identifyUntilUs = esp_timer_get_time() + int64_t(forMs) * 1000; }
 
 void setBrightness(Brightness wantedBrightness) { brightness = wantedBrightness; }
+
+void touched(bool pressed) {
+	held = pressed;
+	if (pressed) touchedUntilUs = esp_timer_get_time() + int64_t(kTouchMinMs) * 1000;
+	if (TaskHandle_t t = task) xTaskNotifyGive(t);
+}
+
+void setMuteMePresent(bool present) { mutemePresent = present; }
 
 void show(Status status) {
 	if (status == Status::Fault) faulty = true;

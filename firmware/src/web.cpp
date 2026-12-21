@@ -47,6 +47,8 @@ section{background:var(--card);border:1px solid var(--line);border-radius:10px;p
 .pill{display:inline-flex;align-items:center;gap:.45rem;font-weight:600}
 .dot{width:.7rem;height:.7rem;border-radius:50%;background:var(--muted)}
 .ok .dot{background:#16a34a}.online .dot{background:#2563eb}.waiting .dot{background:#d97706}.bad .dot{background:#dc2626}
+.missing .dot{animation:blink 2s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+#key summary{cursor:pointer;width:max-content}#key .cols2{display:grid;grid-template-columns:1fr 1fr;gap:.3rem 1rem;margin-top:.6rem}#key dl{grid-template-columns:8.5rem 1fr;align-content:start}
 h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 .6rem;font-weight:600}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:1rem 2rem}
 dl{display:grid;grid-template-columns:7.5rem 1fr;gap:.3rem .8rem;margin:0}
@@ -75,21 +77,43 @@ button.primary{background:var(--accent);color:var(--accent-text);border-color:rg
 button:disabled{opacity:.5;cursor:default}
 [hidden]{display:none!important}
 .note{color:var(--muted);font-size:.87rem;margin:.9rem 0 0}
+.more{position:relative}
+#more{padding:0 .75rem;font-weight:700;letter-spacing:.08em}
+#menu{position:absolute;right:0;top:calc(100% + .35rem);z-index:1;display:flex;flex-direction:column;min-width:12rem;padding:.3rem;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#menu button,#menu a{display:flex;align-items:center;height:2.2rem;padding:0 .7rem;border:0;border-radius:5px;background:none;color:inherit;text-decoration:none;white-space:nowrap}
+#menu button:hover,#menu a:hover{background:var(--bg)}
+#menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:.3rem 0}
 .reply{color:var(--muted);font-size:.9rem}
 pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;overflow:auto;height:22rem;font-size:12.5px;line-height:1.4}
 @media (min-width:62rem){main{max-width:68rem}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;grid-template-areas:'box net' 'comp fw'}.cols section{display:flex;flex-direction:column}#box{grid-area:box}#comp{grid-area:comp}#net{grid-area:net}#fw{grid-area:fw}}
-@media (max-width:40rem){.facts{grid-template-columns:1fr}}
+@media (max-width:40rem){.facts{grid-template-columns:1fr}#key .cols2{grid-template-columns:1fr}}
 @media (max-width:30rem){.grid{grid-template-columns:1fr;gap:.25rem}.grid label{margin-top:.4rem;line-height:1.45}}
 </style>
 <main>
 <header><div style="flex:1"><h1 id="name">MuteMe box</h1>
 <div id="pill" class="pill"><span class="dot"></span><span id="state">Loading</span></div></div>
 <div class="row"><button id="identify" title="Flashes the MuteMe and the status light for 10 s">Identify</button>
-<button id="restart" title="Restarts the box; the MuteMe drops out of Companion for a few seconds">Restart</button></div></header>
+<button id="restart" title="MuteMe drops out of Companion for a few seconds">Restart</button>
+<div class="more"><button id="more" title="More" aria-label="More" aria-haspopup="menu">&middot;&middot;&middot;</button>
+<div id="menu" role="menu" hidden><button id="savelog" role="menuitem">Save log</button>
+<a role="menuitem" href="https://github.com/Event-Engineering/muteme-network-box/releases" target="_blank" rel="noopener">Firmware releases</a>
+<hr><button id="reset" role="menuitem">Reset all settings</button></div></div></div></header>
 <section><div class="facts">
 <div><h3>Network</h3><dl id="network"></dl></div>
-<div><h3>Companion and MuteMe</h3><dl id="surface"></dl></div>
-</div><p id="footer" class="note"></p></section>
+<div><h3>Status</h3><dl id="surface"></dl></div>
+</div><p id="footer" class="note"></p>
+<details id="key" class="note"><summary>Status light</summary><div class="cols2"><dl>
+<dt><span class="swatch" style="background:#16a34a"></span>Green</dt><dd>Connected to Companion</dd>
+<dt><span class="swatch" style="background:#2563eb"></span>Blue</dt><dd>On the network, no Companion</dd>
+<dt><span class="swatch" style="background:#d97706"></span>Amber</dt><dd>Waiting for an address</dd>
+<dt><span class="swatch" style="background:#dc2626"></span>Red</dt><dd>No Ethernet link</dd>
+<dt><span class="swatch" style="background:#dc2626"></span>Red, flashing</dt><dd>Fault: see the log, then restart</dd>
+</dl><dl>
+<dt><span class="swatch" style="background:#fff"></span>White</dt><dd>Starting</dd>
+<dt><span class="swatch" style="background:#fff"></span>White, flashing</dt><dd>Identify</dd>
+<dt><span class="swatch" style="visibility:hidden"></span>Slow blink</dt><dd>No MuteMe</dd>
+<dt><span class="swatch" style="visibility:hidden"></span>Off briefly</dt><dd>MuteMe touched</dd>
+</dl></div></details></section>
 <div class="cols">
 <section id="box"><h2>This box</h2>
 <div class="grid">
@@ -117,7 +141,7 @@ pre{background:#111418;color:#d6d9de;border-radius:6px;padding:.8rem;margin:0;ov
 <label for="gateway" class="fixed">Gateway</label><div class="row fixed" id="gatewayrow"><input id="gateway" placeholder="optional">
 <span class="end" id="applyend"><span id="applied" class="reply"></span><button id="apply" class="primary">Save and restart</button></span></div>
 </div>
-<p class="note">Self-assigns a 169.254.x.x address after 30 s without DHCP, and keeps asking.
+<p class="note">Falls back to 169.254.x.x after 30 s without DHCP.
 Reset to DHCP: hold the MuteMe 10 s after power-up, or BOOT 5 s.</p></section>
 <section id="fw"><h2>Update firmware</h2>
 <div class="row"><input type="file" id="file" accept=".bin"><span class="end"><span id="result" class="reply"></span><button id="send">Update</button></span></div></section></div>
@@ -130,8 +154,8 @@ const kinds = { 'Connected to Companion': 'ok', 'On the network': 'online', 'Wai
 const swatches = { red: '#ef4444', green: '#22c55e', yellow: '#eab308', blue: '#3b82f6', purple: '#a855f7', cyan: '#06b6d4', white: '#fff' }
 const columns = {
 	network: [['address', 'Address'], ['mask', 'Mask'], ['gateway', 'Gateway'], ['host', 'Host name'], ['mac', 'MAC'], ['link', 'Link']],
-	surface: [['companion', 'Companion'], ['connectedFor', 'Connected for'], ['reconnects', 'Reconnects'], ['muteme', 'MuteMe'],
-		['button', 'Button'], ['led', 'MuteMe ring']],
+	surface: [['companion', 'Companion'], ['surfaceId', 'Surface ID'], ['connectedFor', 'Connected for'], ['reconnects', 'Reconnects'], ['muteme', 'MuteMe'],
+		['button', 'Button'], ['touches', 'Touches'], ['led', 'MuteMe ring']],
 }
 function fill(id, facts) {
 	const list = document.getElementById(id)
@@ -163,7 +187,7 @@ function showStatus(text) {
 	}
 	updateRoom = Number(facts.updateRoom) || 0
 	state.textContent = facts.state || 'Unknown'
-	pill.className = 'pill ' + (kinds[facts.state] || 'bad')
+	pill.className = 'pill ' + (kinds[facts.state] || 'bad') + (facts.muteme === 'not found' ? ' missing' : '')
 	fill('network', facts)
 	fill('surface', facts)
 	document.getElementById('footer').textContent =
@@ -243,7 +267,22 @@ document.getElementById('savebox').onclick = async () => {
 }
 document.getElementById('identify').onclick = () => post('/identify', '').catch(() => {})
 document.getElementById('restart').onclick = () => {
-	if (confirm('Restart the box? The MuteMe drops out of Companion for a few seconds.')) post('/restart', '').catch(() => {})
+	if (confirm('Restart? MuteMe drops out of Companion for a few seconds.')) post('/restart', '').catch(() => {})
+}
+const menu = document.getElementById('menu')
+document.getElementById('more').onclick = event => { menu.hidden = !menu.hidden; event.stopPropagation() }
+document.addEventListener('click', () => { menu.hidden = true })
+document.addEventListener('keydown', event => { if (event.key === 'Escape') menu.hidden = true })
+document.getElementById('savelog').onclick = () => {
+	const link = document.createElement('a')
+	link.href = URL.createObjectURL(new Blob([log.textContent], { type: 'text/plain' }))
+	link.download = document.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-log.txt'
+	link.click()
+	URL.revokeObjectURL(link.href)
+}
+document.getElementById('reset').onclick = async () => {
+	if (!confirm('Reset all settings and restart on DHCP?')) return
+	try { alert(await (await post('/reset', '')).text()) } catch { alert('Failed: no reply from the box') }
 }
 const companion = document.getElementById('companion'), saved = document.getElementById('saved')
 fetch('/companion').then(r => r.text()).then(t => { companion.value = t })
@@ -409,7 +448,7 @@ esp_err_t saveBox(httpd_req_t *request) {
 	if (settings::setBox(*parsed.config) != ESP_OK) {
 		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save");
 	}
-	return httpd_resp_sendstr(request, "Saved. The network host name changes at the next restart.");
+	return httpd_resp_sendstr(request, "Saved. Host name changes on restart.");
 }
 
 esp_err_t startIdentify(httpd_req_t *request) {
@@ -423,6 +462,17 @@ esp_err_t startRestart(httpd_req_t *request) {
 	ESP_LOGI(kTag, "Restart asked for on the page");
 	httpd_resp_sendstr(request, "Restarting");
 	restart::soon(restart::Why::Page);
+	return ESP_OK;
+}
+
+esp_err_t startReset(httpd_req_t *request) {
+	if (!isFromOurPage(request)) return ESP_OK;
+	ESP_LOGW(kTag, "Reset of all settings asked for on the page");
+	if (settings::resetAll() != ESP_OK) {
+		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not clear the settings");
+	}
+	httpd_resp_sendstr(request, "Cleared, restarting at http://muteme-box.local/");
+	restart::soon(restart::Why::AllReset);
 	return ESP_OK;
 }
 
@@ -441,7 +491,7 @@ esp_err_t saveNetwork(httpd_req_t *request) {
 		return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save");
 	}
 	const std::string reply = parsed.config->dhcp
-								  ? "Saved, restarting. Find the box at its new DHCP address, or by name if none."
+								  ? "Saved, restarting at http://" + hostName(settings::box()) + ".local/"
 								  : "Saved, restarting at http://" + formatIpv4(parsed.config->ip) + "/";
 	httpd_resp_sendstr(request, reply.c_str());
 	restart::soon(restart::Why::Settings);
@@ -545,6 +595,7 @@ esp_err_t start() {
 	if (err == ESP_OK) err = add(server, "/box", saveBox, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/identify", startIdentify, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/restart", startRestart, HTTP_POST);
+	if (err == ESP_OK) err = add(server, "/reset", startReset, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/network", sendNetwork);
 	if (err == ESP_OK) err = add(server, "/network", saveNetwork, HTTP_POST);
 	if (err == ESP_OK) err = add(server, "/update", update::handlePost, HTTP_POST);

@@ -26,6 +26,8 @@ const char *ourReason(uint32_t value) {
 		return "network reset";
 	case Why::Page:
 		return "restarted from the page";
+	case Why::AllReset:
+		return "all settings reset from the page";
 	}
 	return "restarted by the firmware";
 }

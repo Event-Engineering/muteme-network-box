@@ -31,3 +31,4 @@ plugin is the sibling repo `companion-surface-muteme`. Scope and decisions: [doc
 ## Conventions
 
 - UK English. Log strings ASCII-only.
+- The box is for technical users. Keep page copy terse: state what happens, don't explain networking.

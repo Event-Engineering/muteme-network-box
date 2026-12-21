@@ -11,7 +11,7 @@
 //           facing the face. Light pipes carry the board's ACT, LINK and WS2812 LEDs to the
 //           face, with debossed labels, plus an optional debossed name.
 //
-// Fixing: M2 screws hold the board to the front half: short ones at the far end, and long ones at
+// Fixing: M1.6 screws hold the board to the front half: short ones at the far end, and long ones at
 // the socket end that also go through the PoE module and its spacer. Pegs on the back half locate
 // the module's other end. The back half then snaps on: a bead swept along the outside of its lip
 // clicks into a groove in the front half's wall. The walls bow along their length to let it
@@ -83,13 +83,13 @@ poe_top = 20;   // module stack measured at 18.5 to 19 off the RJ45-side surface
 /* [Pegs for the PoE module's antenna-end holes (on the back half)] */
 peg_dx = 33;        // measured: from the socket-end holes; same pitch across the board
 peg_post_d = 3.0;   // measured: the room there is around the holes
-peg_d = 1.4;        // module's holes are smaller than M2, probably M1.6 clearance (1.8)
+peg_d = 1.4;        // module's holes measure about 1.8 (M1.6 clearance)
 peg_gap = 0.3;      // post to the module, so it can't hold the case open
 
 /* [Spacer (between the board and the PoE module, at the socket-end holes)] */
 spacer_h = poe_gap;
 spacer_d = 4.6;       // posts; limited by the case wall next to the PCB's edge
-spacer_bore = 2.3;    // M2 clearance
+spacer_bore = 2.3;    // screw clearance, a loose fit for M1.6
 spacer_open = 0.9;    // posts are cut off this far inside the hole centre, to clear the PoE header.
                       // The bore breaks out there, but the gap is too narrow to let the screw go
 spacer_web_x = 1.4;   // hole centres to the near face of the cross-piece: MEASURE, clears the header
@@ -109,9 +109,9 @@ conn_clr = 0.3;     // connector end of the PCB to the wall
 side_clr = 0.5;     // each long side of the PCB to the wall
 standoff_d = 5.0;
 standoff_r = 1.5;   // corner radius of the socket-end standoffs
-m2_pilot = 1.7;     // M2 threading itself into PETG
+screw_pilot = 1.4;  // M1.6 threading itself into PETG (small printed holes come out a little under)
 pilot_depth = 6.6;  // from the PCB's USB-side surface; runs into the face, leaving 1.4
-nut_relief_d = 5.0; // back half's wall is cut back around the screws for M2 nuts and heads
+head_relief_d = 5.0; // back half's wall is cut back around the screws to clear their heads
 
 /* [Joint] */
 lip_h = 4.0;        // lip on the back half's rim
@@ -393,9 +393,9 @@ module back_shell() {
         }
         // cavity
         translate([0, 0, -back_depth + floor_t]) linear_extrude(back_depth) inner2d();
-        // room for nuts and screw heads, which overhang the PCB's long edges
+        // room for the screw heads, which overhang the PCB's long edges
         for (h = holes) translate([h.x, h.y, -back_depth + floor_t])
-            cylinder(d = nut_relief_d, h = poe_top);
+            cylinder(d = head_relief_d, h = poe_top);
         // port window, RJ45 part (the lip is cut too)
         // the connector stops at about the wall's inner face, in a shallow pocket, and the window
         // through the wall is smaller than its face
@@ -455,8 +455,8 @@ module front() {
         // relief for the BOOT/RESET buttons, which overhang the board's edges
         both_sides() translate([pcb_x0 + btn_x - btn_w / 2, -btn_relief, -eps])
             cube([btn_w, btn_relief + eps, usb_face + btn_h]);
-        // M2 pilots for the board screws
-        for (h = holes) translate([h.x, h.y, usb_face - 1]) cylinder(d = m2_pilot, h = pilot_depth + 1);
+        // pilots for the M1.6 board screws
+        for (h = holes) translate([h.x, h.y, usb_face - 1]) cylinder(d = screw_pilot, h = pilot_depth + 1);
         // light pipe bores
         for (l = leds) translate([l[1].x, l[1].y, 0]) cylinder(d = pipe_d + pipe_fit, h = front_h + 1);
         // port window, USB part
@@ -588,11 +588,6 @@ module pcb_solid() {
     }
 }
 
-// M2 nuts on the board's RJ45 side (4.62 mm across corners), for the clash check
-module nuts_solid() {
-    for (h = holes) translate([h.x, h.y, -1.7]) cylinder(d = 4.62, h = 1.6);
-}
-
 // ---- Spacer ----
 // U-shaped: a post at each socket-end hole, joined by a cross-piece on the far-end side of the PoE
 // header. Origin midway between the holes, cross-piece towards -X. It fits either way up.
@@ -674,7 +669,6 @@ if (part == "back") {
     // by a hair so that only real overlaps show.
     intersection() { back(); translate([0, 0, 0.02]) front(); }
     intersection() { back(); translate([0, 0, 0.01]) pcb_solid(); }
-    intersection() { back(); nuts_solid(); }
     intersection() { back(); poe_pcb_solid(); }
     intersection() { back(); translate([0, 0, -0.01]) spacer_fitted(); }
     intersection() { union() { back(); front(); } union() { pins_solid(); plug_solid(); } }

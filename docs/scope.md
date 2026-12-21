@@ -30,24 +30,24 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 - Mounted RJ45 side to the wall, so the LEDs face out.
 - Back half (against the wall): deep enough for the RJ45 and PoE module. Chamfered wall flange
   with four countersunk holes for 4 mm screws (`ears = false` leaves it off and chamfers the back edge to match the front). A lip around its rim locates the front half.
-- Front half: chamfered shell. The board sits on four M2 standoffs on its inside. Light pipes
+- Front half: chamfered shell. The board sits on four standoffs, for M1.6 screws, on its inside. Light pipes
   (unprinted 1.75 mm clear filament in 1.95 mm bores) bring the ACT, LINK and WS2812 (status)
   LEDs to the face. Face artwork as on the Plum case: "MuteMe" in Oxanium SemiBold, and icons by the
   LEDs (heartbeat for the status light, as on the Plum; up and down arrows for ACT; "!" for LINK, which the W5500 lights when there is no link), and BOOT and RESET over the button flexures. Each icon sits inboard of its pipe (towards the centreline), so they don't read as part of the button labels. Icons are 4.4 mm and the button labels 3.4 mm (3.4 and 2.6 printed too small). It's
   debossed 0.6 mm, and `part = "inlay"` exports the same shapes to fill it in a second colour.
   `face_labels = false` leaves the face plain for quick test prints.
 - Nothing beside the board but wall (0.5 mm clearance), so the case is only as wide as the board.
-- Board fixing: into the front half's standoffs. Two M2 x 6 at the far end; at the socket end two
-  M2 x 20 (from the kit) go through the PoE module, the spacer and the board. The standoffs run into the walls, and the
+- Board fixing: into the front half's standoffs. Two M1.6 x 6 at the far end; at the socket end two
+  M1.6 x 20 (from the kit) go through the PoE module, the spacer and the board. The standoffs run into the walls, and the
   lip has gaps for them. The back half's walls are cut back
-  around the screws, so M2 nuts and ordinary screw heads clear them.
+  around the screws, so the screw heads clear them.
 - Spacer: printed, U-shaped, 14 mm tall, between the board and the PoE module. The module only has
   holes over the socket-end pair. The cross-piece goes on the far-end side of the PoE header, where
   there's 1.5 to 2 mm before the magnetics.
 - Locating the halves lengthways: the long stretches of lip fit between the standoff blocks with 0.1 mm
   to spare at each end.
 - Module's antenna end: two posts on the back half's floor, 33 mm from the socket-end holes, each with
-  a 1.4 mm peg that goes into the module's hole (too small for M2) as the case closes.
+  a 1.4 mm peg that goes into the module's hole (M1.6 clearance) as the case closes.
 - Case fixing: the back half snaps on. A 0.7 mm bead along the outside of its lip clicks into a
   groove in the front half's wall, along both long sides. It skips the stiff corners and both ends,
   and stops at the second pair of standoffs to leave the walls from there on free for the button
@@ -85,7 +85,7 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 | --- | --- | --- |
 | PCB | 73.0 x 21.0 x 1.6 mm | Measured (drawing says 72.8 long) |
 | Hole pattern | 54.15 x 18.25 mm, first column 1.58 mm from the far (antenna) end | Waveshare drawing |
-| Hole size | M2 | The kit comes with M2 screws |
+| Hole size | M1.6 | The kit's screws are M1.6; 1.4 mm pilots in the standoffs, 2.3 mm through the spacer |
 | PoE module | 18.5 to 19 mm off the board in total, no wider than the PCB | Measured; the cavity allows 20 |
 | PoE header pins (USB side) | 14 mm wide, centred, in line with the second hole column | Measured; those standoffs have flats to clear them |
 | RJ45 | 16.4 wide x 13.0 high | Measured |
@@ -96,7 +96,7 @@ OpenSCAD, parametric: [enclosure/muteme-box.scad](../enclosure/muteme-box.scad).
 | WS2812 | 59.0 mm from the far edge, 6.0 mm from the LINK-side edge | Measured |
 | BOOT/RESET buttons | centred 61.7 mm from the far edge, overhang under 0.7 mm | Measured; the actuator's height off the board (1.4) is assumed, but works on the printed case |
 | PoE module gap | 14 mm | Measured; sets the spacer's height |
-| PoE module's antenna-end holes | 33 mm from the socket-end pair, same 18.25 mm pitch, about 1.8 mm | Measured; M2 doesn't fit, size assumed |
+| PoE module's antenna-end holes | 33 mm from the socket-end pair, same 18.25 mm pitch, about 1.8 mm | Measured; M1.6 clearance |
 | PoE module PCB thickness | 1.6 mm | Estimated; sets the peg posts' height, with 0.3 mm to spare |
 
 All of it is a named parameter at the top of the .scad file.

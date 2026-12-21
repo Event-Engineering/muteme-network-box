@@ -5,6 +5,24 @@ The box hides out of sight; the MuteMe sits on the end of its USB cable.
 
 Scope, hardware choices and open questions: [docs/scope.md](docs/scope.md).
 
+## Using it
+
+1. Plug in PoE and the MuteMe. A new box asks for DHCP, and falls back to a 169.254.x.x address after
+   30 s without an answer.
+2. Open `http://muteme-box.local/`.
+3. Add it to Companion: Surfaces > Discover, then Setup. Or type Companion's address on the page, or
+   press Find. It appears as a one-button surface while the MuteMe is plugged in.
+4. Give it a name. That becomes its host name, `http://muteme-<name>.local/`, and its name in Companion.
+
+The status light shows the network state: white starting, red no cable, amber waiting for an address,
+blue on the network, green connected to Companion, flashing red a fault. It blinks slowly with no
+MuteMe and goes dark while the MuteMe is touched. The page's "Status light" key lists them all.
+
+Network reset to DHCP: hold the MuteMe for 10 s within 30 s of power-up, or hold BOOT for 5 s. Reset
+all settings is in the page's menu.
+
+The page has no password: anyone on the network can change the box or update its firmware.
+
 ## Enclosure
 
 The back half screws to the wall and the front half, with the board on it, snaps on. To open it, twist
@@ -39,8 +57,8 @@ another font. The `back`, `front` and
 
 ### Hardware
 
-- 2x M2 x 6 screws: far end of the board to the front half.
-- 2x M2 x 20 screws (from the Waveshare kit): socket end, through the PoE module, the printed spacer and the board into the front half.
+- 2x M1.6 x 6 screws: far end of the board to the front half.
+- 2x M1.6 x 20 screws (from the Waveshare kit): socket end, through the PoE module, the printed spacer and the board into the front half.
 - The printed spacer (`part = "spacer"`), its cross-piece on the antenna side of the PoE header.
 - 1.75 mm clear filament, unprinted, three short lengths: light pipes. Push each in until it stops on the LED, then trim flush with the face.
 - 4x 4 mm countersunk screws: wall mounting. Or set `ears = false` for a plain back (tape or Velcro).
@@ -57,7 +75,11 @@ pio run -d firmware -e box -t upload
 ```
 
 Once a box is running, update it from its web page instead with `firmware/.pio/build/box/firmware.bin`. To
-flash over USB-C again, hold BOOT and tap RESET first.
+flash over USB-C again, hold BOOT and tap RESET first. Flashing keeps the box's settings.
+
+The version on the page is `git describe` at build time: a tag such as `v0.9.0` for a release, with
+`-dirty` if the tree had uncommitted changes. Release builds are on the
+[releases page](https://github.com/Event-Engineering/muteme-network-box/releases).
 
 The logic tests run on the PC, without a board:
 

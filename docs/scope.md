@@ -124,9 +124,13 @@ tested on the PC.
 - **Settings:** a web page on the box, for all of the above and the Companion address.
 - **Status:** the page shows the network (address and how it was got, mask, gateway, host name, MAC, link
   speed) and Companion and the MuteMe (why Companion isn't connected, how long it has been, reconnects,
-  the MuteMe's model, the button live, the LED's colour), plus uptime, firmware and why the box last
-  started: power on, crash, watchdog, brownout, or a restart it made itself (update, address change,
-  network reset, the page's Restart button).
+  the MuteMe's model, the button live, touches since start, the LED's colour, and the surface ID Companion
+  lists), plus uptime, firmware and why the box last started: power on, crash, watchdog, brownout, or a
+  restart it made itself (update, address change, network reset, settings reset, the page's Restart button).
+  The touch count, set against what Companion saw, shows whether a missed touch was lost before the box.
+- **Log:** on the page, with the time of day on each line: from NTP when the box has it (a server DHCP
+  names, else `pool.ntp.org`), otherwise from the browser's clock. The box keeps the last 16 KB, about 250
+  touches' worth; Save log in the page's menu downloads what the page shows.
 - **Brightness:** for a dark room, the status light can be normal, dim (a quarter) or off, and the MuteMe
   normal or dim. Identify is always full brightness. The ACT and LINK LEDs are wired to the W5500 and
   can't be dimmed.
@@ -154,12 +158,20 @@ tested on the PC.
   through someone's browser (DNS rebinding). A name the network's own DNS gives the box is refused too: use
   the address or the `.local` name.
 - **Restart:** a button on the page.
+- **Reset all settings:** in the page's menu, after a confirm. Clears every setting (name, Companion
+  address, box address, looks and brightness) and restarts on DHCP. Flashing over USB keeps the settings;
+  `pio run -e box -t erase` clears them too.
 - **Bonjour:** the page is at `http://muteme-<name>.local`. The box announces itself the way the Companion
   Satellite app does, so it shows in Companion's Surfaces > Discover list, and Setup there sets its
   Companion address (pick the IP: a PC's name may not resolve from the box). The page's Find button lists
-  the Companions announcing on the network. Both use the new and the pre-5.2 service names.
+  the Companions announcing on the network. Both use the new and the pre-5.2 service names. Two boxes
+  with the same name: Bonjour gives the later one `-2` (then `-3`), and its page answers to that name.
+  Companion tells them apart by surface ID; give them names.
 - **Status light:** white starting, red no cable, amber waiting for an address, blue on the network,
   green when Companion has the surface (so not without a MuteMe), flashing red a part failed. Red, green, blue at power-up is a lamp test.
+  Over the network colours: a slow blink (1 s on, 1 s off) with no MuteMe, and off while the MuteMe is
+  touched, for at least 150 ms so a tap shows. The page's state dot blinks with no MuteMe too, and a
+  "Status light" key under the status card lists every look.
 
 ### Stages
 
@@ -176,6 +188,10 @@ tested on the PC.
 8. [x] Bonjour: the `.local` name, Companion's Discover list and Setup, and Find on the page. Tried on the
    box with Companion 5.1.0. Find gets no answer from a Companion on a PC whose Tailscale routes the box's
    subnet; it works with Tailscale off.
+9. [x] Page menu (Save log, firmware releases, Reset all settings), touch and no-MuteMe looks on the
+   status light, surface ID and touch count, log times from NTP or the browser. Tried on the box: the
+   status light, the key, the touch count and log times with NTP. Not yet tried: Save log, Reset all settings,
+   two boxes with one name, and log times without NTP.
 
 ### MuteMe facts (an Original, 20a0:42da, on the box)
 

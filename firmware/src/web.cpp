@@ -20,6 +20,7 @@
 #include "restart.h"
 #include "satellite_setup.h"
 #include "settings.h"
+#include "ntp.h"
 #include "status_light.h"
 #include "update.h"
 
@@ -180,11 +181,21 @@ async function refreshStatus() {
 let logFrom = null // the box's position after what is shown; null fetches everything kept
 let logBoot = null // which run of the box that position belongs to
 let logLength = 0
+// Puts the time of day on each line in place of the box's ms since start, from NTP if the box has it, else this
+// computer's clock. The log clock wraps after 49 days, hence the unsigned difference.
+function withTimes(text, boxMs, wallMs) {
+	return text.replace(/^([EWIDV]) \((\d+)\) /gm, (_, level, ms) => {
+		const at = new Date(wallMs - ((boxMs - Number(ms)) >>> 0))
+		const pad = (n, w = 2) => String(n).padStart(w, '0')
+		return `${level} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}.${pad(at.getMilliseconds(), 3)} `
+	})
+}
 async function refreshLog() {
 	let wait = 2000
 	try {
 		const reply = await (await fetch(logFrom === null ? '/log' : `/log?from=${logFrom}`, { signal: AbortSignal.timeout(3000) })).text()
-		const newline = reply.indexOf('\n'), [next, boot] = reply.slice(0, newline).split(' '), text = reply.slice(newline + 1)
+		const newline = reply.indexOf('\n'), [next, boot, boxMs, ntpMs] = reply.slice(0, newline).split(' ')
+		const text = withTimes(reply.slice(newline + 1), Number(boxMs), Number(ntpMs) || Date.now())
 		if (logBoot !== null && boot !== logBoot) {
 			// The box restarted, so the position meant nothing to it: start again, with everything it has kept.
 			log.textContent = ''
@@ -342,7 +353,8 @@ esp_err_t sendStatus(httpd_req_t *request) {
 
 // Only what is new since ?from=, so the open page sends a few hundred bytes every 2 s rather than 16 KB. Network
 // traffic seems to upset the MuteMe's touch sensing (see docs/scope.md). The first line is the next ?from=, then
-// a number that is different after every restart, as positions start again from 0.
+// a number that is different after every restart, as positions start again from 0, then the box's log clock (ms
+// since start) and the time of day in ms since 1970, or 0 without NTP.
 esp_err_t sendLog(httpd_req_t *request) {
 	size_t from = SIZE_MAX;
 	char query[32] = {}, value[16] = {};
@@ -353,7 +365,8 @@ esp_err_t sendLog(httpd_req_t *request) {
 	size_t next = 0;
 	const std::string text = log_buffer::read(from, next);
 	static const uint32_t boot = esp_random();
-	const std::string head = std::to_string(next) + " " + std::to_string(boot) + "\n";
+	const std::string head = std::to_string(next) + " " + std::to_string(boot) + " " + std::to_string(esp_log_timestamp()) +
+							 " " + std::to_string(ntp::nowMs()) + "\n";
 	httpd_resp_set_type(request, "text/plain");
 	httpd_resp_send_chunk(request, head.data(), head.size());
 	if (!text.empty()) httpd_resp_send_chunk(request, text.data(), text.size());

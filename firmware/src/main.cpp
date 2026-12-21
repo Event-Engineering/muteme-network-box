@@ -7,6 +7,7 @@
 #include "esp_system.h"
 #include "ethernet.h"
 #include "log_buffer.h"
+#include "ntp.h"
 #include "nvs_flash.h"
 #include "restart.h"
 #include "settings.h"
@@ -53,6 +54,7 @@ extern "C" void app_main(void) {
 		esp_event_handler_register(
 			IP_EVENT, IP_EVENT_ETH_GOT_IP, [](void *, esp_event_base_t, int32_t, void *) { update::confirm(); }, nullptr);
 	}
+	check("Clock", ntp::start());
 	check("Ethernet", ethernet::start(settings::network()));
 	check("Bonjour", bonjour::start());
 	check("MuteMe", app::start());
